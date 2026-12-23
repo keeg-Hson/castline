@@ -2,7 +2,7 @@
 
 ## Layout
 
-Go module root is the repo root. Binaries in `cmd/`, one dir each.
+The main Go module starts at the repository root. Binaries in `cmd/`, one dir each.
 `anchor-api`, `anchorctl`, `graph-mirror` run on our side;
 `anchor-client` and `anchor-sensor` ship to the other side.
 
@@ -12,7 +12,9 @@ Go module root is the repo root. Binaries in `cmd/`, one dir each.
     make sensor      # linux/amd64, CGO off, stripped
     make mirror
 
-`go` commands always run from the repo root.
+Run the commands above from the repository root. The standalone inventory is a separate Go module. From `docs/inventory`, use `bash release.sh check` for Go checks and `bash release.sh` for browser and packaging checks.
+
+When changing inventory behavior, review the [documentation checklist](docs/BUILD.md#documentation-checklist). Keep results specific to the version and checks actually run.
 
 ## Hard rules
 
@@ -34,8 +36,8 @@ Go module root is the repo root. Binaries in `cmd/`, one dir each.
   returns them.
 - Every collector returns `[]Asset` and registers in `recon.Passive()` or
   `recon.Active()`.
-- Commits are one package or one concern each.
+- Use one file per commit.
 
 ## Reference
 
-`ARCHITECTURE.md`, `docs/runbook.md`.
+[Architecture](ARCHITECTURE.md) · [Runbook](docs/runbook.md) · [Inventory guide](docs/inventory/README.md).
