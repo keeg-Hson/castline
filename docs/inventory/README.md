@@ -11,7 +11,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.3** — This candidate has 40 Go tests. Its Go, Chromium and archive checks are pending. For the current source, follow the checkout instructions below.
+**Verification status for v0.2.0-rc.3** — All 40 Go tests passed on Fedora. Chromium and archive checks remain pending. For the current source, follow the checkout instructions below.
 
 ## Run on Fedora
 
@@ -78,15 +78,15 @@ Save both replacement keys when printed. The command exits. Start the dashboard 
 
 ## Use a fixed local address
 
-From `docs/inventory` on Fedora, start saved mode on port 8787 with the command below. This is an example port. Omit `-port` or use `-port 0` to choose a free port automatically.
+From `docs/inventory` on Fedora, start saved mode on port 8788 with the command below. This is an example port. Omit `-port` or use `-port 0` to choose a free port automatically.
 
 ```sh
-go run ./cmd/dashboard -port 8787 -data-dir "$HOME/.local/share/castline-inventory"
+go run ./cmd/dashboard -port 8788 -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Open [the local sign-in page](http://127.0.0.1:8787/) after the terminal confirms startup. If that port is busy, the process exits. Choose another available port. The dashboard listens only on 127.0.0.1.
+Only open the URL printed by this launch. If startup reports `address already in use`, a different process is listening there. Do not enter your key on that page. Retry with `-port 0`. The dashboard listens only on 127.0.0.1.
 
-From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8787/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
+From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8788/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
 
 The header clock uses the session deadline supplied by the server. It changes color in the final two minutes. Refreshing does not renew the session. If a dashboard request times out after eight seconds or loses its connection, the page retries the inventory read after 2, 4, 8 and then 15 seconds between attempts. Approvals, revocations, sign-in and sign-out are never retried automatically. If the outcome of a change is unclear, check the refreshed record and account history before trying again.
 
