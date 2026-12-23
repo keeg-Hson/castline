@@ -131,3 +131,42 @@ func TestDashboardCancellation(t *testing.T) {
 	}
 	post(t, h, "Cedar", input{Action: "approve", Ticket: second.Ticket}, 409)
 }
+
+func TestDashboardRevoke(t *testing.T) {
+	h := testDashboard(t)
+	rec := input{Action: "review", ID: "demo-05", Label: "Printer"}
+	draft := post(t, h, "Cedar", rec, 200)
+	post(t, h, "Cedar", input{Action: "revoke", Ticket: draft.Ticket}, 409)
+	post(t, h, "Cedar", input{Action: "approve", Ticket: draft.Ticket}, 200)
+	review := input{Action: "review-revoke", ID: rec.ID}
+	post(t, h, "Birch", review, 404)
+	confirm := post(t, h, "Cedar", review, 200)
+	if confirm.Preview == nil || confirm.Preview.Label != rec.Label || confirm.Ticket == "" {
+		t.Fatal("missing revocation preview")
+	}
+	revoke := input{Action: "revoke", Ticket: confirm.Ticket, ID: "demo-99"}
+	post(t, h, "Birch", revoke, 409)
+	post(t, h, "Cedar", input{Action: "approve", Ticket: confirm.Ticket}, 409)
+	out := post(t, h, "Cedar", revoke, 200)
+	if len(out.Records) != 1 || len(out.History) != 2 || out.History[0].ID != rec.ID ||
+		out.History[0].Action != "Revoked" || out.History[1].Action != "Registered" {
+		t.Fatalf("unexpected result: %+v", out)
+	}
+	post(t, h, "Cedar", revoke, 409)
+	post(t, h, "Cedar", review, 409)
+	if len(post(t, h, "Birch", input{Action: "list"}, 200).History) != 0 {
+		t.Fatal("history crossed accounts")
+	}
+}
+
+func TestDashboardCancelRevocation(t *testing.T) {
+	h := testDashboard(t)
+	draft := post(t, h, "Cedar", input{Action: "review", ID: "demo-10", Label: "Desk"}, 200)
+	post(t, h, "Cedar", input{Action: "approve", Ticket: draft.Ticket}, 200)
+	confirm := post(t, h, "Cedar", input{Action: "review-revoke", ID: "demo-10"}, 200)
+	out := post(t, h, "Cedar", input{Action: "cancel", Ticket: confirm.Ticket}, 200)
+	if len(out.History) != 1 || out.History[0].Action != "Registered" {
+		t.Fatalf("cancellation changed history: %+v", out.History)
+	}
+	post(t, h, "Cedar", input{Action: "revoke", Ticket: confirm.Ticket}, 409)
+}
