@@ -1,6 +1,7 @@
-"""Run the disposable inventory in two isolated Chromium contexts."""
+"""Check temporary cleanup and saved inventories across dashboard restarts."""
 
 import os
+from contextlib import contextmanager
 import re
 import signal
 import subprocess
@@ -25,7 +26,7 @@ def register(page, name):
     expect(page.locator("#rows")).to_contain_text(name)
 
 
-def check(browser, links):
+def check(browser, links, mode):
     pages = {}
     errors = []
     for name, width in [("Cedar", 1280), ("Birch", 375)]:
@@ -35,6 +36,7 @@ def check(browser, links):
         page.set_default_timeout(7000)
         page.goto(links[name])
         expect(page.locator("#account")).to_have_text(name + " account")
+        expect(page.locator("#mode")).to_have_text(mode)
         expect(page.locator("#rows tr")).to_have_count(6)
         if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
             raise RuntimeError("Horizontal overflow in " + name)
@@ -57,6 +59,14 @@ def check(browser, links):
     expect(cedar.locator("#heading")).to_have_text("Revoke registration?")
     cedar.locator("#submit").click()
     expect(cedar.locator("#notice")).to_contain_text("Registration revoked")
+    check_history(pages)
+    if errors:
+        raise RuntimeError("Dashboard JavaScript error: " + errors[0])
+    for page in pages.values():
+        page.context.close()
+
+
+def check_history(pages):
     for name, status, count in [("Cedar", "Revoked", 2), ("Birch", "Registered", 1)]:
         page = pages[name]
         page.reload()
@@ -70,38 +80,59 @@ def check(browser, links):
         expect(page.locator("#events")).not_to_contain_text(
             "Birch radio" if name == "Cedar" else "Cedar radio"
         )
-    if errors:
-        raise RuntimeError("Dashboard JavaScript error: " + errors[0])
+
+
+@contextmanager
+def running(binary, folder, *args):
+    proc = subprocess.Popen(
+        [str(Path(binary).resolve()), *args], stdout=subprocess.PIPE, text=True,
+        env={**os.environ, "TMPDIR": folder},
+    )
+    try:
+        links = {}
+        for _ in range(4):
+            line = proc.stdout.readline().strip()
+            match = re.fullmatch(r"(Cedar|Birch): (http://127\.0\.0\.1:\d+/#[0-9a-f]{64})", line)
+            if match:
+                links[match[1]] = match[2]
+        if set(links) != {"Cedar", "Birch"}:
+            raise RuntimeError("Dashboard did not provide both local accounts")
+        yield links
+    finally:
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    if proc.returncode or list(Path(folder).glob("inventory-dashboard-*")):
+        raise RuntimeError("Dashboard shutdown or cleanup failed")
 
 
 def main(binary):
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         browser = pw.chromium.launch()
-        proc = subprocess.Popen(
-            [str(Path(binary).resolve())], stdout=subprocess.PIPE, text=True,
-            env={**os.environ, "TMPDIR": folder},
-        )
         try:
-            links = {}
-            for _ in range(4):
-                line = proc.stdout.readline().strip()
-                match = re.fullmatch(r"(Cedar|Birch): (http://127\.0\.0\.1:\d+/#[0-9a-f]{64})", line)
-                if match:
-                    links[match[1]] = match[2]
-            if set(links) != {"Cedar", "Birch"}:
-                raise RuntimeError("Dashboard did not provide both local accounts")
-            check(browser, links)
+            with running(binary, folder) as links:
+                check(browser, links, "Temporary demo")
+            args = ["-data-dir", str(Path(folder) / "saved")]
+            with running(binary, folder, *args) as previous:
+                check(browser, previous, "Saved locally")
+            with running(binary, folder, *args) as links:
+                pages = {}
+                for name, url in links.items():
+                    page = browser.new_page()
+                    old_key = previous[name].split("#")[1]
+                    page.goto(url.split("#")[0] + "#" + old_key)
+                    expect(page.locator("#account")).to_have_text("Link required")
+                    page.goto(url.split("#")[0] + "?fresh#" + url.split("#")[1])
+                    expect(page.locator("#account")).to_have_text(name + " account")
+                    expect(page.locator("#mode")).to_have_text("Saved locally")
+                    pages[name] = page
+                check_history(pages)
         finally:
-            proc.send_signal(signal.SIGINT)
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
             browser.close()
-        if proc.returncode or list(Path(folder).glob("inventory-dashboard-*")):
-            raise RuntimeError("Dashboard shutdown or cleanup failed")
-        print("Browser lifecycle, isolation and cleanup checks passed.")
+        print("Browser lifecycle, isolation, cleanup and saved restart checks passed.")
 
 
 if __name__ == "__main__":
