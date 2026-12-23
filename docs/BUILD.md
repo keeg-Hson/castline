@@ -8,7 +8,7 @@ Reviewed snapshot `5bd53d5`. The Go module lives at the repository root. The API
 
 `internal/store/store.go` declares a single event-writing method. The interface provides no way to read a device back or check its registration status. Start with a local persistence test using a temporary database and a fictional device.
 
-Build and tests remain unverified. The review workspace lacked the Go compiler and no workflow run was returned for the reviewed commit.
+The full API build and runtime check remain unverified. The review workspace lacked the Go compiler and no workflow run was returned for the reviewed commit.
 
 ## Build and verify the local inventory API
 
@@ -46,6 +46,18 @@ Expect HTTP 200 and the text `ok`. Stop the server with Ctrl+C. A package report
 6. **Revocation and history** — Revoke a registration and verify it remains revoked after restart. Record the actor, action and time without storing secrets.
 7. **Release check** — Repeat the complete demo from a fresh database, verify account isolation and document local setup, backup and recovery.
 
+## Offline SQLite example
+
+From the repository root, run the example with Python 3 and its standard sqlite3 module.
+
+```sh
+python3 docs/test_inventory.py
+```
+
+Expect five tests and a final `OK`. Each test creates a temporary database and removes it at teardown. The checks cover reopening a file, duplicate rejection, missing IDs, renaming and deletion, and rollback after invalid input. The example reads no device data and starts no service.
+
+This verifies the example schema only. The Go store still needs its own implementation and tests. Reopening a database connection does not exercise an API restart.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -54,3 +66,5 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | --- | --- | --- | --- |
 | 2026-12-23 | `5bd53d5` | Source review | API health route and storage interface confirmed |
 | 2026-12-23 | `5bd53d5` | Compilation, tests and local HTTP check | Pending Go toolchain |
+| 2026-12-23 | Fedora checkout | Owner ran go test and go vet for internal/store and cmd/anchor-api | Both packages compiled, no test files, no vet diagnostics |
+| 2026-12-23 | `bc9d098` | Offline example with SQLite 3.55.0 | 5 of 5 passed |
