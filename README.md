@@ -1,3 +1,39 @@
-# Anchor — consent-first development scaffold
+# castline
 
-Standard-library Go prototype. Run `make` to test and build. `go run ./cmd/anchor-api` serves a loopback-only demo on port 8080. `go run ./cmd/anchor-sensor -consent` prints a minimal local inventory; nothing is transmitted. `anchorctl` generates demonstration tokens locally, not registered with the API. Client, mirror, tunnel and relay are deliberately disconnected interfaces or local demonstrations. No remote installation, credential collection, network discovery, or remote access. Do not deploy as a production service. See docs/runbook.md.
+Single-use enrollment links that turn a recipient's machine into a named,
+revocable checkpoint, and feed the result into ARTEX.
+
+Go module root is the repo root. Everything below runs from here.
+
+## Build
+
+    go mod tidy
+    make sensor        # linux/amd64, static
+    make client
+    make mirror
+
+## Layout
+
+    cmd/anchor-api      our side: mint, enroll, relay, log sink
+    cmd/anchorctl       operator CLI
+    cmd/graph-mirror    pulls ARTEX state out over the checkpoint
+    cmd/anchor-client   ships to the other side
+    cmd/anchor-sensor   ships to the other side
+    internal/           private packages
+    web/lure/           pretext pages, embedded
+
+## Status
+
+Implemented: `netinfo`, `artex` (MCP + REST), `scope`, `recon`,
+`anchor-sensor`, `graph-mirror`.
+Stubbed: `anchor-api` handlers, `enroll`, `tunnel`, `relay`, `store`,
+`anchor-client`, dashboard.
+
+## Rule
+
+`anchor-sensor` must not depend on `internal/store` or `database/sql`.
+CI fails if it does.
+
+## Runbook
+
+`docs/runbook.md`.
