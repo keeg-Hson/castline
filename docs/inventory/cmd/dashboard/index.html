@@ -113,7 +113,7 @@ button.danger:hover{background:#523329;color:#ffd8c9}
 <section class="title">
 <svg id="terrain" viewBox="0 0 640 210" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div class="row"><img src="/logo.webp" alt="Castline fisherman"><div>
-<div class="eyebrow">Local demo</div><h1>Inventory</h1>
+<div class="eyebrow" id="mode">Local demo</div><h1>Inventory</h1>
 <p class="sub" id="summary">Loading records…</p></div></div>
 <button class="primary" id="new" disabled><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2"><path d="M8 1v14M1 8h14"/></svg>New record</button>
 </section>
@@ -137,7 +137,7 @@ button.danger:hover{background:#523329;color:#ffd8c9}
 <div id="events"></div>
 </details>
 </main>
-<footer><span>Fictional items only · Data clears when the demo stops</span><button id="refresh">↻ Refresh</button></footer>
+<footer><span id="storage">Fictional items only</span><button id="refresh">↻ Refresh</button></footer>
 <dialog id="dialog" aria-labelledby="heading">
 <form id="form">
 <div class="eyebrow" id="owner"></div><h2 id="heading"></h2>
@@ -170,7 +170,7 @@ for(let n=0;n<32;n++){
 const key=location.hash.slice(1)||sessionStorage.getItem('inventoryKey')||'';
 if(location.hash){sessionStorage.setItem('inventoryKey',key);history.replaceState(null,'','/')}
 addEventListener('hashchange',()=>location.reload());
-let events=[],decision='',selected=null;
+let events=[],decision='',selected=null,persistent=false;
 let items=[],filter='All',ticket='',ready=false,busy=false;
 function notice(text,error=false){el('notice').className=error?'error':'';el('notice').textContent=text}
 function setFilter(value){
@@ -239,8 +239,8 @@ function details(x,mode){
  el('heading').textContent=view?x.status+' item':revoke?'Revoke registration?':'Review record';
  el('item').textContent=x.Label;el('id').textContent=x.ID;
  el('times').textContent=mode==='approve'?'':events.filter(e=>e.ID===x.ID).map(e=>e.Action+' · '+stamp(e)).join('\n');
- el('explain').textContent=view?(x.status==='Revoked'?'Revoked records stay in the account history.':'Saved in this temporary account.'):
-  revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':'Approval saves these two fields in this temporary account.';
+ el('explain').textContent=view?(x.status==='Revoked'?'Revoked records stay in the account history.':persistent?'Saved locally on this computer.':'Saved in this temporary account.'):
+  revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':persistent?'Approval saves these fields and their history on this computer.':'Approval saves these two fields in this temporary account.';
  el('submit').hidden=view&&x.status==='Revoked';
  el('submit').className=view||revoke?'danger':'primary';
  el('submit').textContent=view?'Revoke…':revoke?'Confirm revocation':'Approve';
@@ -268,6 +268,9 @@ async function request(Action,extra={}){
    throw new Error(await res.text());
   }
   const data=await res.json(),saved=data.Records||[];
+  persistent=data.Saved===true;
+  el('mode').textContent=persistent?'Saved locally':'Temporary demo';
+  el('storage').textContent=persistent?'Fictional items only · Records and history stay on this computer':'Fictional items only · Data clears when the demo stops';
   ready=true;el('account').textContent=data.Name+' account';el('initial').textContent=data.Name[0];
   events=data.History||[];
   showHistory();
