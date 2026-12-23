@@ -65,6 +65,10 @@ func OpenDemo(dir string, first, second DemoKey) (*Demo, error) {
 			return nil, err
 		}
 		d.accounts[n] = account{digest: digest, store: store}
+		if err := store.enableHistory(); err != nil {
+			d.Close()
+			return nil, err
+		}
 	}
 	return d, nil
 }
