@@ -58,6 +58,28 @@ Expect five tests and a final `OK`. Each test creates a temporary database and r
 
 This verifies the example schema only. The Go store still needs its own implementation and tests. Reopening a database connection does not exercise an API restart.
 
+## Standalone Go inventory
+
+Use Go 1.22 or newer, CGO and a C compiler. On Fedora, install GCC with `sudo dnf install gcc` if missing. The first run downloads the pinned SQLite driver. SQLite itself is bundled with the driver.
+
+From the repository root, run the following in a subshell so the current directory stays unchanged.
+
+```sh
+(
+  set -e
+  cd docs/inventory
+  export CGO_ENABLED=1 GOWORK=off
+  go mod download
+  go mod verify
+  go test -mod=readonly -count=1 -v ./...
+  go vet -mod=readonly ./...
+)
+```
+
+Look for five passing tests, a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+
+The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -68,3 +90,5 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `5bd53d5` | Compilation, tests and local HTTP check | Pending Go toolchain |
 | 2026-12-23 | Fedora checkout | Owner ran go test and go vet for internal/store and cmd/anchor-api | Both packages compiled, no test files, no vet diagnostics |
 | 2026-12-23 | `bc9d098` | Offline example with SQLite 3.55.0 | 5 of 5 passed |
+| 2026-12-23 | `bc9d098` | Owner reran Python example on Fedora | 5 of 5 passed |
+| 2026-12-23 | `c028e1c` | Python scenarios using the Go example's table definition | 5 of 5 passed, native Go run pending |
