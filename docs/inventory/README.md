@@ -1,4 +1,4 @@
-# Castline Inventory · v0.2.0-rc.2
+# Castline Inventory · v0.2.0-rc.3
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -11,7 +11,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.2** — The previous candidate passed 34 Go tests on Fedora. This candidate has 37 Go tests. Its Go, Chromium and archive checks are pending. For the current source, follow the checkout instructions below.
+**Verification status for v0.2.0-rc.3** — This candidate has 40 Go tests. Its Go, Chromium and archive checks are pending. For the current source, follow the checkout instructions below.
 
 ## Run on Fedora
 
@@ -49,7 +49,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.2.0-rc.2 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.2.0-rc.3 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
@@ -76,17 +76,31 @@ go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory" -reset-
 
 Save both replacement keys when printed. The command exits. Start the dashboard again without `-reset-keys`.
 
+## Use a fixed local address
+
+From `docs/inventory` on Fedora, start saved mode on port 8787 with the command below. This is an example port. Omit `-port` or use `-port 0` to choose a free port automatically.
+
+```sh
+go run ./cmd/dashboard -port 8787 -data-dir "$HOME/.local/share/castline-inventory"
+```
+
+Open [the local sign-in page](http://127.0.0.1:8787/) after the terminal confirms startup. If that port is busy, the process exits. Choose another available port. The dashboard listens only on 127.0.0.1.
+
+From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8787/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
+
+The header clock uses the session deadline supplied by the server. It changes color in the final two minutes. Refreshing does not renew the session. If a dashboard request times out after eight seconds or loses its connection, the page retries the inventory read after 2, 4, 8 and then 15 seconds between attempts. Approvals, revocations, sign-in and sign-out are never retried automatically. If the outcome of a change is unclear, check the refreshed record and account history before trying again.
+
 ## Stop, reset and recover
 
 Press Ctrl+C in the server terminal. In temporary mode, normal shutdown removes both temporary databases, including their history. Reloading the browser preserves records while the process is running. Restarting temporary mode creates new keys and empty accounts. There is no backup or restore for these disposable records. Never enter real device data.
 
-If the page keeps loading, check whether the terminal job is stopped. Run `jobs -l` in that shell and use `fg` for the stopped dashboard job. Ctrl+Z suspends the process. Ctrl+C stops it. Each launch can choose a different port, so always use the newest links.
+If the page keeps loading, check whether the terminal job is stopped. Run `jobs -l` in that shell and use `fg` for the stopped dashboard job. Ctrl+Z suspends the process. Ctrl+C stops it. If you omit the port, check the current address in the terminal.
 
 If a request fails, refresh to check the current state before repeating it. In saved mode, sign in again after expiry. In temporary mode, restart the demo to get new links. For a missing link, reopen the complete link from the running terminal. An interrupted process may leave a temporary inventory-dashboard-* directory. It is not reused on restart.
 
 ## Test and package from source
 
-From docs/inventory, run `bash release.sh check` to verify modules, run vet and execute all 37 Go tests with the race detector. The root module skips this nested module.
+From docs/inventory, run `bash release.sh check` to verify modules, run vet and execute all 40 Go tests with the race detector. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -98,13 +112,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse and a simulated lost approval response. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.2.0-rc.2-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.2.0-rc.2-linux-amd64.tar.gz
-cd castline-inventory-v0.2.0-rc.2-linux-amd64
+sha256sum -c castline-inventory-v0.2.0-rc.3-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.2.0-rc.3-linux-amd64.tar.gz
+cd castline-inventory-v0.2.0-rc.3-linux-amd64
 ./dashboard
 ```
 
