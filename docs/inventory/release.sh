@@ -23,7 +23,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
 go build -mod=readonly -trimpath -buildvcs=false -o "$stage/$name/dashboard" ./cmd/dashboard
-cp README.md "$stage/$name/"
+cp README.md ROADMAP.md "$stage/$name/"
 timeout 120s python3 browser_check.py "$stage/$name/dashboard"
 tar -C "$stage" -czf "$stage/$name.tar.gz" "$name"
 (cd "$stage" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
