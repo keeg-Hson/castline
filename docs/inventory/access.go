@@ -177,3 +177,6 @@ func (s *Session) List() ([]Record, error) {
 	}
 	return records, nil
 }
+
+// ExpiresAt is fixed when the local session starts. Reads do not extend it.
+func (s *Session) ExpiresAt() time.Time { return s.expires }
