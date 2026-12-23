@@ -4,17 +4,17 @@ The standalone dashboard uses a local server and fictional records. A demo accou
 
 ## Current work · v0.2.0-rc.3
 
-**Current verification** — The owner confirmed the previous sign-in step. The rc.3 simulated client checks passed in both modes. Its 40 Go tests, Chromium checks and archive verification remain pending.
+**Current verification** — All 40 race-enabled Go tests passed on Fedora for rc.3. Chromium and archive verification are pending.
 
 Start the standalone dashboard from the repository root with saved mode enabled:
 
 ```sh
 cd docs/inventory
 export CGO_ENABLED=1 GOWORK=off
-go run ./cmd/dashboard -port 8787 -data-dir "$HOME/.local/share/castline-inventory"
+go run ./cmd/dashboard -port 0 -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Save the two private Castline keys when first printed. Open the Dashboard URL and sign in with one key. Check for **Saved locally**. Sign out and verify the form returns. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the same key at the address printed on restart. Browser sessions and pending previews expire with the process. Omitting `-data-dir` creates a temporary demo. Use `-port 0` for automatic port selection. Check `http://127.0.0.1:8787/healthz` when using port 8787. See the [inventory guide](inventory/README.md) for backup and restore instructions.
+Save the two private Castline keys when first printed. Open the Dashboard URL and sign in with one key. Check for **Saved locally**. Sign out and verify the form returns. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the same key at the address printed on restart. Browser sessions and pending previews expire with the process. Omitting `-data-dir` creates a temporary demo. Use `-port 0` for automatic port selection. Append `/healthz` to the printed dashboard origin to check HTTP responsiveness. See the [inventory guide](inventory/README.md) for backup and restore instructions.
 
 The [roadmap](inventory/ROADMAP.md) schedules operational technology (OT) inventory integration after the local storage work. The first OT milestone will extend the same account-scoped records with optional equipment, firmware, zone, criticality and maintenance information from offline sources.
 
@@ -211,3 +211,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | Fedora Linux amd64 | v0.2.0-rc.1, Go 1.26.11, `bash release.sh check` | Modules and vet passed. All 34 race-enabled tests passed (25 inventory, 8 dashboard, 1 review). Saved-mode tests covered restart, missing or swapped files, shared files, symlinks and directory permissions. Owner reported the dashboard looked good. |
 | 2026-12-23 | `de51232` | Saved inventory sign-in, v0.2.0-rc.2 | Simulated client checks passed for temporary mode, rejected keys, sign-in and clearing tab data on logout. Browser test script compiled. Go and Chromium runs pending. |
 | 2026-12-23 | `243eb31` | Standalone inventory v0.2.0-rc.3 | Simulated timeout after approval in both modes. The client read the inventory without resending the approval. Countdown and warning checks passed in simulation. Native Go and Chromium results pending. |
+| 2026-12-23 | `1c11f29` | Fedora Linux amd64, Go 1.26.11 | Module verification, vet and 40 race-enabled tests passed. The separate launch on 8787 exited because the port was occupied. Use automatic port selection. |
