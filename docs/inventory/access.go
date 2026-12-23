@@ -55,11 +55,17 @@ func OpenDemo(dir string, first, second DemoKey) (*Demo, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
+	path := func(key DemoKey) string {
+		return filepath.Join(dir, fmt.Sprintf("example-%x.sqlite", sha256.Sum256(key[:])))
+	}
+	return openStores([2]string{path(first), path(second)}, [2]DemoKey{first, second})
+}
+
+func openStores(paths [2]string, keys [2]DemoKey) (*Demo, error) {
 	d := &Demo{now: time.Now}
-	for n, key := range []DemoKey{first, second} {
+	for n, key := range keys {
 		digest := sha256.Sum256(key[:])
-		path := filepath.Join(dir, fmt.Sprintf("example-%x.sqlite", digest))
-		store, err := Open(path)
+		store, err := Open(paths[n])
 		if err != nil {
 			d.Close()
 			return nil, err
