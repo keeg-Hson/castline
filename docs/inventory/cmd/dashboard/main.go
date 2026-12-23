@@ -25,6 +25,8 @@ import (
 //go:embed index.html
 var page string
 
+const version = "v0.1.0-rc.1"
+
 //go:embed logo.webp.b64
 var logo string
 
@@ -170,7 +172,17 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 			return
 		}
 		var in input
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
+		body, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 2048))
+		var tooLarge *http.MaxBytesError
+		if errors.As(readErr, &tooLarge) {
+			http.Error(w, "Request too large. Shorten the item label.", http.StatusRequestEntityTooLarge)
+			return
+		}
+		if readErr != nil {
+			http.Error(w, "Could not read request.", http.StatusBadRequest)
+			return
+		}
+		dec := json.NewDecoder(strings.NewReader(string(body)))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
 			http.Error(w, "Invalid request.", 400)
@@ -229,6 +241,7 @@ func run() error {
 	defer ln.Close()
 	host := ln.Addr().String()
 	accounts := make(map[string]*workspace)
+	fmt.Println("Castline Inventory", version)
 	fmt.Println("Private demo links expire in 15 minutes. Ctrl+C closes the demo and removes its data.")
 	for n, key := range []inventory.DemoKey{a, b} {
 		s, err := d.SignIn(key)
