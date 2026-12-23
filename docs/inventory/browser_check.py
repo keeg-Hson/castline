@@ -26,7 +26,15 @@ def register(page, name):
     expect(page.locator("#rows")).to_contain_text(name)
 
 
-def check(browser, links, mode):
+def sign_in(page, url, name, key):
+    page.goto(url)
+    expect(page.locator("#signin")).to_be_visible()
+    page.locator("#code").fill(key)
+    page.locator("#loginButton").click()
+    expect(page.locator("#account")).to_have_text(name + " account")
+
+
+def check(browser, links, mode, keys=None):
     pages = {}
     errors = []
     for name, width in [("Cedar", 1280), ("Birch", 375)]:
@@ -34,7 +42,10 @@ def check(browser, links, mode):
         page = context.new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.set_default_timeout(7000)
-        page.goto(links[name])
+        if keys:
+            sign_in(page, links[name], name, keys[name])
+        else:
+            page.goto(links[name])
         expect(page.locator("#account")).to_have_text(name + " account")
         expect(page.locator("#mode")).to_have_text(mode)
         expect(page.locator("#rows tr")).to_have_count(6)
@@ -83,18 +94,31 @@ def check_history(pages):
 
 
 @contextmanager
-def running(binary, folder, *args):
+def running(binary, folder, *args, keys=None):
     proc = subprocess.Popen(
         [str(Path(binary).resolve()), *args], stdout=subprocess.PIPE, text=True,
         env={**os.environ, "TMPDIR": folder},
     )
     try:
         links = {}
-        for _ in range(4):
+        for _ in range(6):
             line = proc.stdout.readline().strip()
+            issued = re.fullmatch(r"(Cedar|Birch) key: (ci1_[0-9a-f]{64})", line)
+            if issued:
+                if keys is None or issued[1] in keys:
+                    raise RuntimeError("Unexpected credential output")
+                keys[issued[1]] = issued[2]
+            if line.startswith("Dashboard: "):
+                url = line.split(" ", 1)[1]
+                if not re.fullmatch(r"http://127\.0\.0\.1:\d+/", url):
+                    raise RuntimeError("Unexpected local address")
+                links = dict.fromkeys(("Cedar", "Birch"), url)
+                break
             match = re.fullmatch(r"(Cedar|Birch): (http://127\.0\.0\.1:\d+/#[0-9a-f]{64})", line)
             if match:
                 links[match[1]] = match[2]
+                if len(links) == 2:
+                    break
         if set(links) != {"Cedar", "Birch"}:
             raise RuntimeError("Dashboard did not provide both local accounts")
         yield links
@@ -116,17 +140,24 @@ def main(binary):
             with running(binary, folder) as links:
                 check(browser, links, "Temporary demo")
             args = ["-data-dir", str(Path(folder) / "saved")]
-            with running(binary, folder, *args) as previous:
-                check(browser, previous, "Saved locally")
-            with running(binary, folder, *args) as links:
+            keys = {}
+            with running(binary, folder, *args, keys=keys) as previous:
+                check(browser, previous, "Saved locally", keys)
+            with running(binary, folder, *args, keys=keys) as links:
                 pages = {}
                 for name, url in links.items():
                     page = browser.new_page()
-                    old_key = previous[name].split("#")[1]
-                    page.goto(url.split("#")[0] + "#" + old_key)
-                    expect(page.locator("#account")).to_have_text("Link required")
-                    page.goto(url.split("#")[0] + "?fresh#" + url.split("#")[1])
-                    expect(page.locator("#account")).to_have_text(name + " account")
+                    page.goto(url)
+                    page.locator("#code").fill("ci1_" + "0" * 64)
+                    page.locator("#loginButton").click()
+                    expect(page.locator("#loginError")).to_contain_text("Sign-in failed")
+                    sign_in(page, url, name, keys[name])
+                    page.locator("#logout").click()
+                    expect(page.locator("#signin")).to_be_visible()
+                    expect(page.locator("#rows tr")).to_have_count(0)
+                    if page.evaluate("sessionStorage.getItem('inventoryKey')") is not None:
+                        raise RuntimeError("Session left in tab after logout")
+                    sign_in(page, url, name, keys[name])
                     expect(page.locator("#mode")).to_have_text("Saved locally")
                     pages[name] = page
                 check_history(pages)
