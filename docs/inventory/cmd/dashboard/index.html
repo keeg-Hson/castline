@@ -114,12 +114,16 @@ button.danger:hover{background:#523329;color:#ffd8c9}
 body[data-login=saved]:not(.authenticated) :is(main,footer,.account){display:none}
 body[data-login=saved]:not(.authenticated) header{justify-content:center}
 @media(max-width:480px){body[data-login=saved] .brand{font-size:13px;letter-spacing:.06em}#logout{padding:5px 7px}.account{gap:5px}}
+#clock{font:600 14px/1.4 ui-monospace,monospace;color:var(--gold);border:1px solid var(--line);border-radius:6px;padding:4px 8px;white-space:nowrap}
+#clock.urgent{color:#ffc4a7;border-color:#835238}
+@media(max-width:560px){header{height:auto;min-height:66px;flex-wrap:wrap;padding:10px 0;gap:8px}
+ .account{flex-wrap:wrap;gap:6px}#clock{font-size:12px;padding:3px 5px}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg width="26" height="28" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><path d="M18 8v10a7 7 0 1 1-14 0v-5l5 5M15 11h6"/></svg>CASTLINE</div>
-<div class="account"><b id="initial">–</b><span id="account">Local demo</span><button id="logout" hidden>Sign out</button></div>
+<div class="account"><b id="initial">–</b><span id="account">Local demo</span><time id="clock" hidden title="Time until session expiry" aria-label="Session time remaining"></time><button id="logout" hidden>Sign out</button></div>
 </header>
 <form id="signin" hidden autocomplete="off">
 <img src="/logo.webp" alt="Castline fisherman">
@@ -195,9 +199,45 @@ if(location.hash){if(!savedLogin)sessionStorage.setItem('inventoryKey',key);hist
 addEventListener('hashchange',()=>location.reload());
 let events=[],decision='',selected=null,persistent=false;
 let items=[],filter='All',ticket='',ready=false,busy=false;
-let expiryTimer;
-function signedOut(message){
+let expiryTimer,retryTimer,deadline=0,retries=0,uncertain=false;
+function stopTimers(){
+ clearTimeout(expiryTimer);clearTimeout(retryTimer);
+ deadline=0;retries=0;uncertain=false;
+ el('clock').hidden=true;
+}
+function tick(){
  clearTimeout(expiryTimer);
+ if(!deadline)return;
+ const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+ if(!seconds){
+  if(savedLogin)signedOut('Session expired. Sign in again.');
+  else{
+   stopTimers();key='';sessionStorage.removeItem('inventoryKey');
+   ready=false;items=[];events=[];selected=null;ticket='';decision='';
+   el('dialog').close();el('form').reset();el('new').disabled=true;
+   el('account').textContent='Expired';el('initial').textContent='–';
+   showHistory();reset();notice('Session expired. Restart the temporary dashboard for new links.',true);
+  }
+  return;
+ }
+ const clock=el('clock');
+ clock.hidden=false;clock.className=seconds<=120?'urgent':'';
+ clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+ expiryTimer=setTimeout(tick,Math.min(1000,deadline-Date.now()));
+}
+function retryList(){
+ clearTimeout(retryTimer);
+ if(!key)return;
+ const delay=Math.min(15,2**Math.min(++retries,4));
+ const message='Connection lost. Retrying in '+delay+' seconds.'+(uncertain?' Check the last change after reconnecting.':'');
+ notice(message,true);
+ if(savedLogin&&!el('signin').hidden)el('loginError').textContent=message;
+ retryTimer=setTimeout(()=>{if(key&&!busy)request('list')},delay*1000);
+}
+addEventListener('pageshow',tick);
+addEventListener('online',()=>{if(retries&&key&&!busy)request('list')});
+function signedOut(message){
+ stopTimers();
  key='';sessionStorage.removeItem('inventoryKey');sessionStorage.removeItem('inventoryExpiry');
  items=[];events=[];selected=null;decision='';ticket='';ready=false;
  el('dialog').close();el('form').reset();el('signin').reset();
@@ -206,36 +246,30 @@ function signedOut(message){
  document.body.classList.remove('authenticated');el('logout').hidden=true;
  el('signin').hidden=false;el('loginError').textContent=message;el('code').focus();
 }
-function armExpiry(){
- clearTimeout(expiryTimer);
- const left=Number(sessionStorage.getItem('inventoryExpiry'))-Date.now();
- if(!(left>0)){signedOut('Session expired. Sign in again.');return false}
- expiryTimer=setTimeout(()=>signedOut('Session expired. Sign in again.'),left);
- return true;
-}
 el('signin').onsubmit=async e=>{
  e.preventDefault();
  if(busy)return;
+ stopTimers();
  const credential=el('code').value;
  el('code').value='';el('loginError').textContent='';
  lock(true);
  try{
-  const res=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json','X-Inventory-Key':credential}});
+  const res=await fetch('/login',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Inventory-Key':credential}});
   if(!res.ok){signedOut('Sign-in failed. Check your Castline key.');return}
   const token=await res.text();
   if(!/^[a-f0-9]{64}$/.test(token)){signedOut('Unexpected sign-in response.');return}
   key=token;sessionStorage.setItem('inventoryKey',key);
-  sessionStorage.setItem('inventoryExpiry',String(Date.now()+15*60*1000));
+  sessionStorage.removeItem('inventoryExpiry');
  }catch(err){signedOut('Could not sign in. Check the local dashboard.');return}
  finally{lock(false)}
- if(armExpiry())await request('list');
+ await request('list');
 };
 el('logout').onclick=async()=>{
  if(busy)return;
  lock(true);
  let message='Signed out.';
  try{
-  const res=await fetch('/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key}});
+  const res=await fetch('/logout',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key}});
   if(!res.ok)throw new Error();
  }catch(err){message='Cleared this tab. Server sign-out was not confirmed. Stop the dashboard to end all sessions.'}
  finally{signedOut(message);lock(false)}
@@ -322,15 +356,17 @@ function lock(value){
 }
 async function request(Action,extra={}){
  if(busy)return;
- lock(true);notice('');el('warning').textContent='';
+ clearTimeout(retryTimer);
+ const sentKey=key;
+ lock(true);if(!retries)notice('');el('warning').textContent='';
  try{
-  const sentKey=key;
-  const res=await fetch('/inventory',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key},
+  const res=await fetch('/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
    body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,Ticket:ticket})});
-  if(savedLogin&&key!==sentKey)return;
+  if(key!==sentKey)return;
   if(!res.ok){
    if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
    if(res.status===401||res.status===403){
+    stopTimers();key='';sessionStorage.removeItem('inventoryKey');
     ready=false;items=[];events=[];selected=null;decision='';
     showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
     for(const id of ['item','id','times','explain','owner'])el(id).textContent='';
@@ -339,6 +375,12 @@ async function request(Action,extra={}){
    throw new Error(await res.text());
   }
   const data=await res.json(),saved=data.Records||[];
+  if(key!==sentKey)return;
+  if(!Number.isSafeInteger(data.Expiry))throw new Error('Update the dashboard and reload the page.');
+  deadline=data.Expiry;tick();
+  if(!key)return;
+  if(retries)notice(uncertain?'Reconnected. Check the inventory and history before repeating your last change.':'Reconnected. Inventory refreshed.');
+  retries=0;uncertain=false;
   if(savedLogin){
    if(key!==sentKey)return;
    el('signin').hidden=true;el('logout').hidden=false;document.body.classList.add('authenticated');
@@ -359,16 +401,22 @@ async function request(Action,extra={}){
   if(Action==='approve'){reset();notice('Record approved and saved.')}
   if(Action==='cancel')notice('Review cancelled. Nothing was saved.');
  }catch(e){
-  const offline=e instanceof TypeError;
+  if(key!==sentKey&&sentKey&&key)return;
+  const offline=e instanceof TypeError||e.name==='TimeoutError'||e.name==='AbortError';
+  if(offline&&sentKey&&!key)return;
   const message=offline?'Connection lost. Check that the dashboard is running, then refresh to verify the last change.':e.message;
-  if(savedLogin&&!ready){signedOut('Could not open this inventory. Sign in again.');return}
+  if(!offline&&savedLogin&&!ready){signedOut('Could not open this inventory. Sign in again.');return}
   if(offline){
    ready=false;items=[];events=[];showHistory();el('summary').textContent='Disconnected';
    el('account').textContent='Offline';el('initial').textContent='–';
   }
   if(Action==='review'&&ready&&el('dialog').open){el('warning').textContent=message;return}
   ticket='';el('dialog').close();notice(message||'Request failed. Refresh to check the latest records.',true);
-  if(!ready){render();if(offline)el('emptyText').textContent='Reconnect and select Refresh.'}
+  if(!ready){render();if(offline)el('emptyText').textContent='Waiting for the local dashboard.'}
+  if(offline&&key){
+   uncertain=uncertain||Action==='approve'||Action==='revoke';
+   retryList();
+  }
  }finally{lock(false)}
 }
 el('new').onclick=()=>{
@@ -385,7 +433,7 @@ el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>r
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
 if(!savedLogin)request('list');
 else if(!key)signedOut('');
-else if(armExpiry())request('list');
+else request('list');
 </script>
 </body>
 </html>
