@@ -102,13 +102,35 @@ button.danger:hover{background:#523329;color:#ffd8c9}
  #events>div{padding:12px}
  #activity summary{padding:14px}
 }
+
+#signin{width:min(414px,92%);margin:7vh auto;padding:28px;border:1px solid var(--line);background:var(--panel);border-radius:14px}
+#signin img{width:118px;margin:0 auto 20px}
+#signin h1{font-size:36px}
+#signin input,#signin button{display:block;width:100%;margin-top:8px}
+#signin label{display:block;margin-top:22px}
+#signin button{margin-top:16px}
+#loginError{color:#ffc4a7;margin-top:12px}
+#logout{padding:6px 10px;font-size:13px}
+body[data-login=saved]:not(.authenticated) :is(main,footer,.account){display:none}
+body[data-login=saved]:not(.authenticated) header{justify-content:center}
+@media(max-width:480px){body[data-login=saved] .brand{font-size:13px;letter-spacing:.06em}#logout{padding:5px 7px}.account{gap:5px}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg width="26" height="28" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><path d="M18 8v10a7 7 0 1 1-14 0v-5l5 5M15 11h6"/></svg>CASTLINE</div>
-<div class="account"><b id="initial">–</b><span id="account">Local demo</span></div>
+<div class="account"><b id="initial">–</b><span id="account">Local demo</span><button id="logout" hidden>Sign out</button></div>
 </header>
+<form id="signin" hidden autocomplete="off">
+<img src="/logo.webp" alt="Castline fisherman">
+<div class="eyebrow">Saved inventory</div>
+<h1>Sign in</h1>
+<p class="sub">Use your Cedar or Birch key from the first launch. Each session lasts 15 minutes.</p>
+<label for="code">Castline account key</label>
+<input id="code" type="password" autocomplete="off" required maxlength="68" pattern="ci1_[0-9a-f]{64}" placeholder="ci1_…" spellcheck="false">
+<button class="primary" id="loginButton">Sign in</button>
+<p id="loginError" role="alert"></p>
+</form>
 <main>
 <section class="title">
 <svg id="terrain" viewBox="0 0 640 210" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -167,11 +189,57 @@ for(let n=0;n<32;n++){
  line.setAttribute('d','M0 '+(320-n*8)+' C220 '+(380-n*11)+' 180 '+(5-n*7)+' 372 '+(128-n*6)+' S530 '+(25-n*12)+' 670 '+(100-n*6));
  line.setAttribute('fill','none');line.setAttribute('stroke','#475d48');el('terrain').append(line);
 }
-const key=location.hash.slice(1)||sessionStorage.getItem('inventoryKey')||'';
-if(location.hash){sessionStorage.setItem('inventoryKey',key);history.replaceState(null,'','/')}
+const savedLogin=document.body.dataset.login==='saved';
+let key=(!savedLogin&&location.hash.slice(1))||sessionStorage.getItem('inventoryKey')||'';
+if(location.hash){if(!savedLogin)sessionStorage.setItem('inventoryKey',key);history.replaceState(null,'','/')}
 addEventListener('hashchange',()=>location.reload());
 let events=[],decision='',selected=null,persistent=false;
 let items=[],filter='All',ticket='',ready=false,busy=false;
+let expiryTimer;
+function signedOut(message){
+ clearTimeout(expiryTimer);
+ key='';sessionStorage.removeItem('inventoryKey');sessionStorage.removeItem('inventoryExpiry');
+ items=[];events=[];selected=null;decision='';ticket='';ready=false;
+ el('dialog').close();el('form').reset();el('signin').reset();
+ for(const id of ['item','id','times','explain','owner','notice','warning','account','initial'])el(id).textContent='';
+ el('activity').open=false;showHistory();reset();
+ document.body.classList.remove('authenticated');el('logout').hidden=true;
+ el('signin').hidden=false;el('loginError').textContent=message;el('code').focus();
+}
+function armExpiry(){
+ clearTimeout(expiryTimer);
+ const left=Number(sessionStorage.getItem('inventoryExpiry'))-Date.now();
+ if(!(left>0)){signedOut('Session expired. Sign in again.');return false}
+ expiryTimer=setTimeout(()=>signedOut('Session expired. Sign in again.'),left);
+ return true;
+}
+el('signin').onsubmit=async e=>{
+ e.preventDefault();
+ if(busy)return;
+ const credential=el('code').value;
+ el('code').value='';el('loginError').textContent='';
+ lock(true);
+ try{
+  const res=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json','X-Inventory-Key':credential}});
+  if(!res.ok){signedOut('Sign-in failed. Check your Castline key.');return}
+  const token=await res.text();
+  if(!/^[a-f0-9]{64}$/.test(token)){signedOut('Unexpected sign-in response.');return}
+  key=token;sessionStorage.setItem('inventoryKey',key);
+  sessionStorage.setItem('inventoryExpiry',String(Date.now()+15*60*1000));
+ }catch(err){signedOut('Could not sign in. Check the local dashboard.');return}
+ finally{lock(false)}
+ if(armExpiry())await request('list');
+};
+el('logout').onclick=async()=>{
+ if(busy)return;
+ lock(true);
+ let message='Signed out.';
+ try{
+  const res=await fetch('/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key}});
+  if(!res.ok)throw new Error();
+ }catch(err){message='Cleared this tab. Server sign-out was not confirmed. Stop the dashboard to end all sessions.'}
+ finally{signedOut(message);lock(false)}
+};
 function notice(text,error=false){el('notice').className=error?'error':'';el('notice').textContent=text}
 function setFilter(value){
  filter=value;
@@ -256,9 +324,12 @@ async function request(Action,extra={}){
  if(busy)return;
  lock(true);notice('');el('warning').textContent='';
  try{
+  const sentKey=key;
   const res=await fetch('/inventory',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key},
    body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,Ticket:ticket})});
+  if(savedLogin&&key!==sentKey)return;
   if(!res.ok){
+   if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
    if(res.status===401||res.status===403){
     ready=false;items=[];events=[];selected=null;decision='';
     showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
@@ -268,6 +339,10 @@ async function request(Action,extra={}){
    throw new Error(await res.text());
   }
   const data=await res.json(),saved=data.Records||[];
+  if(savedLogin){
+   if(key!==sentKey)return;
+   el('signin').hidden=true;el('logout').hidden=false;document.body.classList.add('authenticated');
+  }
   persistent=data.Saved===true;
   el('mode').textContent=persistent?'Saved locally':'Temporary demo';
   el('storage').textContent=persistent?'Fictional items only · Records and history stay on this computer':'Fictional items only · Data clears when the demo stops';
@@ -286,6 +361,7 @@ async function request(Action,extra={}){
  }catch(e){
   const offline=e instanceof TypeError;
   const message=offline?'Connection lost. Check that the dashboard is running, then refresh to verify the last change.':e.message;
+  if(savedLogin&&!ready){signedOut('Could not open this inventory. Sign in again.');return}
   if(offline){
    ready=false;items=[];events=[];showHistory();el('summary').textContent='Disconnected';
    el('account').textContent='Offline';el('initial').textContent='–';
@@ -307,7 +383,9 @@ function cancel(){if(busy)return;if(ticket)request('cancel');else el('dialog').c
 el('cancel').onclick=cancel;el('dialog').oncancel=e=>{e.preventDefault();cancel()};
 el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>request('list');
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
-request('list');
+if(!savedLogin)request('list');
+else if(!key)signedOut('');
+else if(armExpiry())request('list');
 </script>
 </body>
 </html>
