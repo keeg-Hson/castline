@@ -259,7 +259,12 @@ async function request(Action,extra={}){
   const res=await fetch('/inventory',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key},
    body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,Ticket:ticket})});
   if(!res.ok){
-   if(res.status===401||res.status===403){ready=false;items=[];events=[];showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';render()}
+   if(res.status===401||res.status===403){
+    ready=false;items=[];events=[];selected=null;decision='';
+    showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
+    for(const id of ['item','id','times','explain','owner'])el(id).textContent='';
+    el('form').reset();el('query').value='';render();
+   }
    throw new Error(await res.text());
   }
   const data=await res.json(),saved=data.Records||[];
@@ -276,9 +281,15 @@ async function request(Action,extra={}){
   if(Action==='approve'){reset();notice('Record approved and saved.')}
   if(Action==='cancel')notice('Review cancelled. Nothing was saved.');
  }catch(e){
-  if(Action==='review'&&ready&&el('dialog').open){el('warning').textContent=e.message;return}
-  ticket='';el('dialog').close();notice(e.message||'Request failed. Refresh to check the latest records.',true);
-  if(!ready)render();
+  const offline=e instanceof TypeError;
+  const message=offline?'Connection lost. Check that the dashboard is running, then refresh to verify the last change.':e.message;
+  if(offline){
+   ready=false;items=[];events=[];showHistory();el('summary').textContent='Disconnected';
+   el('account').textContent='Offline';el('initial').textContent='–';
+  }
+  if(Action==='review'&&ready&&el('dialog').open){el('warning').textContent=message;return}
+  ticket='';el('dialog').close();notice(message||'Request failed. Refresh to check the latest records.',true);
+  if(!ready){render();if(offline)el('emptyText').textContent='Reconnect and select Refresh.'}
  }finally{lock(false)}
 }
 el('new').onclick=()=>{
