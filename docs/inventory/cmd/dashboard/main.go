@@ -1,4 +1,4 @@
-// Command dashboard runs a disposable, loopback-only fictional inventory.
+// Command dashboard runs a loopback-only fictional inventory.
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -25,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.1.0-rc.1"
+const version = "v0.2.0-rc.1"
 
 //go:embed logo.webp.b64
 var logo string
@@ -33,6 +34,7 @@ var logo string
 type workspace struct {
 	mu      sync.Mutex
 	name    string
+	saved   bool
 	session *inventory.Session
 	draft   inventory.Registration
 	ticket  string
@@ -48,6 +50,7 @@ type input struct {
 
 type result struct {
 	Name    string
+	Saved   bool
 	Records []inventory.Record
 	History []inventory.Event
 	Preview *inventory.Record
@@ -59,7 +62,7 @@ var errStale = errors.New("the preview is out of date")
 func (p *workspace) handle(in input) (result, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := result{Name: p.name}
+	out := result{Name: p.name, Saved: p.saved}
 	s := p.session
 	switch in.Action {
 	case "list":
@@ -191,7 +194,7 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 		out, err := p.handle(in)
 		switch {
 		case errors.Is(err, inventory.ErrAccess):
-			http.Error(w, "Session expired. Restart the demo to create fresh accounts.", 401)
+			http.Error(w, "Session expired. Restart the dashboard and use a fresh link.", 401)
 		case errors.Is(err, sql.ErrNoRows):
 			http.Error(w, "Record not found in this account.", 404)
 		case errors.Is(err, inventory.ErrRevoked):
@@ -211,16 +214,23 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 	})
 }
 
-func run() error {
+func run(dir string) error {
 	image, err := base64.StdEncoding.DecodeString(logo)
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "inventory-dashboard-")
-	if err != nil {
-		return err
+	saved := dir != ""
+	open := inventory.OpenSavedDemo
+	message := "Records remain on disk after shutdown."
+	if !saved {
+		dir, err = os.MkdirTemp("", "inventory-dashboard-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		open = inventory.OpenDemo
+		message = "Temporary records are removed on shutdown."
 	}
-	defer os.RemoveAll(dir)
 	a, err := inventory.NewDemoKey()
 	if err != nil {
 		return err
@@ -229,7 +239,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	d, err := inventory.OpenDemo(dir, a, b)
+	d, err := open(dir, a, b)
 	if err != nil {
 		return err
 	}
@@ -242,7 +252,7 @@ func run() error {
 	host := ln.Addr().String()
 	accounts := make(map[string]*workspace)
 	fmt.Println("Castline Inventory", version)
-	fmt.Println("Private demo links expire in 15 minutes. Ctrl+C closes the demo and removes its data.")
+	fmt.Println("Private links expire in 15 minutes. Stop with Ctrl+C.", message)
 	for n, key := range []inventory.DemoKey{a, b} {
 		s, err := d.SignIn(key)
 		if err != nil {
@@ -254,7 +264,7 @@ func run() error {
 		}
 		id := hex.EncodeToString(token[:])
 		name := []string{"Cedar", "Birch"}[n]
-		accounts[id] = &workspace{name: name, session: s}
+		accounts[id] = &workspace{name: name, session: s, saved: saved}
 		fmt.Printf("%s: http://%s/#%s\n", name, host, id)
 	}
 	server := &http.Server{Handler: handler(host, accounts, image), ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
@@ -271,7 +281,13 @@ func run() error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	dir := flag.String("data-dir", "", "private local folder for Cedar and Birch (omit for temporary mode)")
+	flag.Parse()
+	if flag.NArg() != 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	if err := run(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
