@@ -2,19 +2,19 @@
 
 The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. By default, stopping the server removes the temporary databases. Saved mode keeps the two account files and their history in a private folder.
 
-## Current work · v0.2.0-rc.2
+## Current work · v0.2.0-rc.3
 
-**Current verification** — The previous rc.1 build passed 34 race-enabled Go tests on Fedora. The rc.2 build adds saved-mode sign-in and three Go tests. Its 37-test suite, Chromium restart checks and archive verification remain pending.
+**Current verification** — The owner confirmed the previous sign-in step. The rc.3 simulated client checks passed in both modes. Its 40 Go tests, Chromium checks and archive verification remain pending.
 
 Start the standalone dashboard from the repository root with saved mode enabled:
 
 ```sh
 cd docs/inventory
 export CGO_ENABLED=1 GOWORK=off
-go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
+go run ./cmd/dashboard -port 8787 -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Save the two private Castline keys when first printed. Open the Dashboard URL and sign in with one key. Check for **Saved locally**. Sign out and verify the form returns. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the same key at the new address. Browser sessions and pending previews expire with the process. Omitting the flag creates a temporary demo. See the [inventory guide](inventory/README.md) for backup and restore instructions.
+Save the two private Castline keys when first printed. Open the Dashboard URL and sign in with one key. Check for **Saved locally**. Sign out and verify the form returns. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the same key at the address printed on restart. Browser sessions and pending previews expire with the process. Omitting `-data-dir` creates a temporary demo. Use `-port 0` for automatic port selection. Check `http://127.0.0.1:8787/healthz` when using port 8787. See the [inventory guide](inventory/README.md) for backup and restore instructions.
 
 The [roadmap](inventory/ROADMAP.md) schedules operational technology (OT) inventory integration after the local storage work. The first OT milestone will extend the same account-scoped records with optional equipment, firmware, zone, criticality and maintenance information from offline sources.
 
@@ -94,7 +94,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 37 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eleven dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. The HTTP integration tests use loopback and require no external service.
+Look for 40 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and fourteen dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. The HTTP integration tests use loopback and require no external service.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -173,7 +173,7 @@ A confirmation applies to the reviewed record only. A new preview replaces the p
 
 **v0.1.0-rc.1 verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
-The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.2`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 37-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup, invalid key rejection, sign-out and saved-mode restart before creating the Linux archive and checksum.
+The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.3`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 40-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup, invalid key rejection, sign-out, session countdown, dropped response recovery and saved-mode restart on the same port before creating the Linux archive and checksum.
 
 The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
 
@@ -210,3 +210,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `068fa81` | v0.2.0-rc.1 local storage | SQLite reopen checks for two owners and simulated dashboard checks passed. Go and Chromium restart checks pending. OT inventory remains planned. |
 | 2026-12-23 | Fedora Linux amd64 | v0.2.0-rc.1, Go 1.26.11, `bash release.sh check` | Modules and vet passed. All 34 race-enabled tests passed (25 inventory, 8 dashboard, 1 review). Saved-mode tests covered restart, missing or swapped files, shared files, symlinks and directory permissions. Owner reported the dashboard looked good. |
 | 2026-12-23 | `de51232` | Saved inventory sign-in, v0.2.0-rc.2 | Simulated client checks passed for temporary mode, rejected keys, sign-in and clearing tab data on logout. Browser test script compiled. Go and Chromium runs pending. |
+| 2026-12-23 | `243eb31` | Standalone inventory v0.2.0-rc.3 | Simulated timeout after approval in both modes. The client read the inventory without resending the approval. Countdown and warning checks passed in simulation. Native Go and Chromium results pending. |
