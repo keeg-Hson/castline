@@ -4,6 +4,8 @@ The standalone dashboard uses a local server and fictional records. A demo accou
 
 ## Current work · v0.2.0-rc.1
 
+**Fedora check passed.** All 34 race-enabled Go tests passed, including saved-mode reopen and account isolation. The owner also confirmed the dashboard renders. The full Chromium restart and packaging run for this version is still pending.
+
 Start the standalone dashboard from the repository root with saved mode enabled:
 
 ```sh
@@ -70,7 +72,7 @@ python3 docs/test_inventory.py
 
 Expect five tests and a final `OK`. Each test creates a temporary database and removes it at teardown. The checks cover reopening a file, duplicate rejection, missing IDs, renaming and deletion, and rollback after invalid input. The example reads no device data and starts no service.
 
-This verifies the example schema only. The Go store still needs its own implementation and tests. Reopening a database connection does not exercise an API restart.
+The Python example checks the schema independently. The standalone Go module has its own SQLite tests. The browser check restarts the compiled dashboard.
 
 ## Standalone Go inventory
 
@@ -92,7 +94,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 34 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 34 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. The HTTP integration tests use loopback and require no external service.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -171,9 +173,13 @@ A confirmation applies to the reviewed record only. A new preview replaces the p
 
 **v0.1.0-rc.1 verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
-The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 31-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup and saved-mode restart before creating the Linux archive and checksum.
+The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 34-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup and saved-mode restart before creating the Linux archive and checksum.
 
 The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
+
+## Documentation checklist
+
+When changing the standalone inventory, update the [user guide](inventory/README.md) for changed behavior, the [roadmap](inventory/ROADMAP.md) for milestone changes and this log for verification results. Review the [architecture index](../ARCHITECTURE.md), [runbook](runbook.md), [threat model](threat-model.md) and [test notes](../test/e2e/README.md) when their scope changes. Keep historical results tied to the tested version. Record Go checks separately from full browser and archive verification.
 
 ## Change history
 
@@ -202,3 +208,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `4ea7b22` | Fedora Linux amd64, `go1.26.11-X:nodwarf5`, `bash release.sh check` | Modules verified and vet passed. All 31 race-enabled tests passed (22 inventory, 8 dashboard, 1 review). Check mode stops before Chromium and packaging. |
 | 2026-12-23 | Fedora Linux amd64 | Full `bash release.sh` run with Go 1.26.11 and Playwright 1.62.0 | All 31 tests passed. Playwright used the Ubuntu 24.04 fallback Chromium build. Browser lifecycle, isolation and cleanup passed. The generated v0.1.0-rc.1 archive passed its SHA-256 check. |
 | 2026-12-23 | `068fa81` | v0.2.0-rc.1 local storage | SQLite reopen checks for two owners and simulated dashboard checks passed. Go and Chromium restart checks pending. OT inventory remains planned. |
+| 2026-12-23 | Fedora Linux amd64 | v0.2.0-rc.1, Go 1.26.11, `bash release.sh check` | Modules and vet passed. All 34 race-enabled tests passed (25 inventory, 8 dashboard, 1 review). Saved-mode tests covered restart, missing or swapped files, shared files, symlinks and directory permissions. Owner reported the dashboard looked good. |
