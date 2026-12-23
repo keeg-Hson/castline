@@ -1,12 +1,13 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The verified baseline is v0.1.0-rc.1 on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.1.0-rc.1 on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
-- **In progress** — Keep each demo account's records, revocations and history across restarts with an opt-in data directory. Keep temporary mode and regenerate access links at every start.
+- **Implemented and tested in Go** — Opt-in saved mode retains separate records, revocations and history for Cedar and Birch. Temporary mode remains the default. Both modes generate fresh access links at startup. All 34 Go tests passed on Fedora.
+- **Pending release verification** — Run the compiled dashboard through the Chromium restart check and verify the v0.2.0-rc.1 archive.
 - **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that old links fail.
-- **Planned** — Permanent account sign-in, visible session expiry, configurable localhost port, recovery after connection loss and a tested backup and restore procedure. Saved data alone does not provide permanent user authentication.
+- **Planned** — Permanent account sign-in, visible session expiry, configurable localhost port, automatic reconnection after connection loss and a tested backup and restore procedure. Saved data alone does not provide permanent user authentication.
 
 ## v0.3.0 · Operational technology inventory
 
