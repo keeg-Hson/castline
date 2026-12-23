@@ -1,5 +1,6 @@
-name: Offline inventory example
+name: Standalone inventory checks
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: docs/inventory
@@ -24,7 +25,22 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: docs/inventory
-      - run: go version
-      - run: go mod download && go mod verify
-      - run: go test -mod=readonly -count=1 -v ./...
-      - run: go vet -mod=readonly ./...
+      - name: Install browser test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/inventory-venv"
+          source "$RUNNER_TEMP/inventory-venv/bin/activate"
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium
+      - name: Verify, test and package only the inventory dashboard
+        run: |
+          source "$RUNNER_TEMP/inventory-venv/bin/activate"
+          bash release.sh
+      - name: Retain the tested inventory candidate for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-inventory-${{ github.sha }}
+          path: |
+            docs/inventory/dist/*.tar.gz
+            docs/inventory/dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7
