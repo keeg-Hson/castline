@@ -1,0 +1,30 @@
+name: Offline inventory example
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/inventory/**'
+      - '.github/workflows/inventory-example.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs/inventory
+    env:
+      CGO_ENABLED: '1'
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/inventory
+      - run: go version
+      - run: go mod download && go mod verify
+      - run: go test -mod=readonly -count=1 -v ./...
+      - run: go vet -mod=readonly ./...
