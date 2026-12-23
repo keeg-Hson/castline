@@ -1,6 +1,20 @@
 # Castline device inventory MVP
 
-The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. Stopping the server removes the temporary databases. The SQLite reopen test separately verifies persistence when the database file is retained.
+The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. By default, stopping the server removes the temporary databases. Saved mode keeps the two account files and their history in a private folder.
+
+## Current work · v0.2.0-rc.1
+
+Start the standalone dashboard from the repository root with saved mode enabled:
+
+```sh
+cd docs/inventory
+export CGO_ENABLED=1 GOWORK=off
+go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
+```
+
+Check for **Saved locally**. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the fresh links. The old links and pending previews expire with the process. Omitting the flag creates a temporary demo. See the [inventory guide](inventory/README.md) for backup and restore instructions.
+
+The [roadmap](inventory/ROADMAP.md) schedules operational technology (OT) inventory integration after the local storage work. The first OT milestone will extend the same account-scoped records with optional equipment, firmware, zone, criticality and maintenance information from offline sources.
 
 ## Baseline review · 2026-12-23
 
@@ -78,7 +92,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 31 passing tests (five persistence, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 34 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -139,7 +153,7 @@ The server binds to a free port on 127.0.0.1. It prints two private account link
 4. Use **New record** for a fictional item such as `demo-07`, **Desk radio**. Preview its fields before approving. Try the ID again to check the duplicate warning.
 5. Open the base URL without its fragment in a fresh private window to check the missing-link message.
 
-The six samples are suggestions. Registered rows come from the temporary SQLite inventory. Only one preview is active per account. A later preview invalidates the previous one. Ctrl+C stops the server and removes both temporary inventories. Restarting creates fresh demo accounts. The server has no connection to the main application.
+The six samples are suggestions. These instructions exercise default temporary storage. Only one preview is active per account. A later preview invalidates the previous one. Ctrl+C stops the server and removes both temporary inventories. Restarting creates fresh demo accounts. The server has no connection to the main application.
 
 ## Revocation and account history
 
@@ -153,11 +167,11 @@ Use the local dashboard instructions above. This check only changes the status o
 
 A confirmation applies to the reviewed record only. A new preview replaces the previous one in that account. The dashboard uses the account as the actor. Its SQLite history records the item ID, label, action and UTC time, without session keys. The browser formats times locally. Pre-existing records with unknown registration times are marked **Imported**. History survives page reloads and reopening the same database. Closing the temporary dashboard with Ctrl+C removes the database and its history.
 
-## Standalone inventory release candidate
+## Standalone inventory release candidates
 
-**Verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
+**v0.1.0-rc.1 verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
-The [installation and release guide](inventory/README.md) covers version `v0.1.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 31-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history and shutdown cleanup before creating the Linux archive and checksum.
+The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 31-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup and saved-mode restart before creating the Linux archive and checksum.
 
 The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
 
@@ -187,3 +201,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `6a2efe8` | Inventory v0.1.0-rc.1 preparation | SQLite checks, simulated client checks, workflow YAML parsing and script syntax passed. Go and Chromium unavailable locally. No CI result or verified binary yet. |
 | 2026-12-23 | `4ea7b22` | Fedora Linux amd64, `go1.26.11-X:nodwarf5`, `bash release.sh check` | Modules verified and vet passed. All 31 race-enabled tests passed (22 inventory, 8 dashboard, 1 review). Check mode stops before Chromium and packaging. |
 | 2026-12-23 | Fedora Linux amd64 | Full `bash release.sh` run with Go 1.26.11 and Playwright 1.62.0 | All 31 tests passed. Playwright used the Ubuntu 24.04 fallback Chromium build. Browser lifecycle, isolation and cleanup passed. The generated v0.1.0-rc.1 archive passed its SHA-256 check. |
+| 2026-12-23 | `068fa81` | v0.2.0-rc.1 local storage | SQLite reopen checks for two owners and simulated dashboard checks passed. Go and Chromium restart checks pending. OT inventory remains planned. |
