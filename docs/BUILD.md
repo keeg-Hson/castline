@@ -78,7 +78,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for eleven passing tests (five persistence and six access checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 19 passing tests (five persistence, six access, seven registration and one terminal prompt check), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -98,6 +98,25 @@ CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run '^TestAccess' ./...
 
 The tests cover unknown credentials, invalid setup, cross-account access including shared record IDs, logout and replacement, expiry and reopening with the keys in reverse order. These checks exercise the in-process session interface. Anyone with direct file access can bypass it. This example provides no web login or protection against a local filesystem user. Deleting a fictional label is separate from registration revocation.
 
+## Review a fictional record
+
+From the repository root, run the disposable terminal demo twice.
+
+```sh
+cd docs/inventory
+export CGO_ENABLED=1 GOWORK=off
+go run ./cmd/review
+go run ./cmd/review
+go test -race -count=1 -v ./...
+go vet ./...
+```
+
+The prompt displays the ID `demo-01` and the label `Studio tablet`. Press Enter on the first run and expect `Records saved: 0`. Type exactly `APPROVE` on the second run and expect `Records saved: 1`. Each run generates local demo keys and removes its temporary inventory on normal exit. No real device information is read.
+
+A session calls `Review` to create an in-memory draft, then `Preview` to read a copy of its fields. Only that session can approve or cancel the draft. Cancellation leaves the database unchanged. After preview, an approval attempt consumes the draft even if the ID already exists. Expiration and replacement invalidate the originating session. The low-level storage tests still call `Inventory.Add` directly.
+
+The terminal command provides the user prompt. The session API enforces call order but cannot establish that a human read the preview. This example is independent of the application API.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -113,3 +132,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | Fedora checkout | Owner ran `go mod verify`, `go test -v -count=1 ./...` and `go vet ./...` in `docs/inventory` | Modules verified, 5 of 5 Go tests passed in 0.008s, no vet diagnostics |
 | 2026-12-23 | `6573d36` | Six offline access checks added | Tests passed on Fedora (see below), separate vet result unconfirmed |
 | 2026-12-23 | Fedora checkout | Owner ran the standalone Go inventory suite | 11 of 11 passed in 0.017s |
+| 2026-12-23 | `b8e050d` | Offline registration and terminal review added | 19 tests total, native Go verification pending |
