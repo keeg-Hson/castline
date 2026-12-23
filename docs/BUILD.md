@@ -78,7 +78,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 23 passing tests (five persistence, six access, seven registration, one terminal prompt and four dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 29 passing tests (five persistence, six access, seven registration, four history, one terminal prompt and six dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -141,6 +141,18 @@ The server binds to a free port on 127.0.0.1. It prints two private account link
 
 The six samples are suggestions. Registered rows come from the temporary SQLite inventory. Only one preview is active per account. A later preview invalidates the previous one. Ctrl+C stops the server and removes both temporary inventories. Restarting creates fresh demo accounts. The server has no connection to the main application.
 
+## Revocation and account history
+
+Use the local dashboard instructions above. This check only changes the status of a fictional record. No physical device is contacted.
+
+1. In Cedar, approve **Studio tablet**. Open **Account history** and verify one **Registered** event with the item name, ID and local time.
+2. Choose **Registered → View → Revoke…** and check the item and account. Select **Cancel**. The record should remain registered and history should stay unchanged.
+3. Repeat the review and choose **Confirm revocation**. The dashboard should select **Revoked**. The record should disappear from **Registered** and remain visible in **All**.
+4. Refresh and open the revoked item. Both timestamps should be visible. Account history should list **Revoked** above **Registered**. The ID remains reserved and no further revoke action is available.
+5. Open Birch separately. Cedar's events should be absent. Approving the same ID in Birch should leave Cedar's record revoked.
+
+A confirmation applies to the reviewed record only. A new preview replaces the previous one in that account. The dashboard uses the account as the actor. Its SQLite history records the item ID, label, action and UTC time, without session keys. The browser formats times locally. Pre-existing records with unknown registration times are marked **Imported**. History survives page reloads and reopening the same database. Closing the temporary dashboard with Ctrl+C removes the database and its history.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -161,3 +173,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `325b210` | Manual terminal review on Fedora | Entering `APPROVE` for `demo-01` (Studio tablet) returned `Records saved: 1` |
 | 2026-12-23 | `31f6c3a` | Standalone dashboard | Client logic passed in Node with mock responses. Desktop rendering verified below. Full 23-test Go suite pending. |
 | 2026-12-23 | Fedora desktop | Local dashboard screenshot review | Cedar shows 0 registered and 6 samples. New record opens with ID 07 and the item name field focused. Approval and account separation still need browser verification. |
+| 2026-12-23 | `c3a2287` | Standalone revocation and account history | SQLite checks and simulated client checks passed. Native 29-test suite and manual dashboard verification pending. |
