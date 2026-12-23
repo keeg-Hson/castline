@@ -100,6 +100,8 @@ The tests cover unknown credentials, invalid setup, cross-account access includi
 
 ## Review a fictional record
 
+**Standalone registration checks complete.** The Fedora run passed all 19 tests, including cancellation and concurrent approval. Manual approval saved one fictional record in the temporary inventory.
+
 From the repository root, run the disposable terminal demo twice.
 
 ```sh
@@ -132,4 +134,6 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | Fedora checkout | Owner ran `go mod verify`, `go test -v -count=1 ./...` and `go vet ./...` in `docs/inventory` | Modules verified, 5 of 5 Go tests passed in 0.008s, no vet diagnostics |
 | 2026-12-23 | `6573d36` | Six offline access checks added | Tests passed on Fedora (see below), separate vet result unconfirmed |
 | 2026-12-23 | Fedora checkout | Owner ran the standalone Go inventory suite | 11 of 11 passed in 0.017s |
-| 2026-12-23 | `b8e050d` | Offline registration and terminal review added | 19 tests total, native Go verification pending |
+| 2026-12-23 | `b8e050d` | Offline registration and terminal review added | Verified on Fedora at `325b210` below |
+| 2026-12-23 | `325b210` | Fedora Go suite | 18 inventory tests passed in 1.049s and 1 terminal prompt test passed in 1.023s |
+| 2026-12-23 | `325b210` | Manual terminal review on Fedora | Entering `APPROVE` for `demo-01` (Studio tablet) returned `Records saved: 1` |
