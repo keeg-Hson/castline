@@ -39,12 +39,23 @@ func login(t *testing.T, d *Demo, key DemoKey) *Session {
 	return s
 }
 
+func approveExample(s *Session, r Record) error {
+	draft, err := s.Review(r)
+	if err != nil {
+		return err
+	}
+	if _, err := s.Preview(draft); err != nil {
+		return err
+	}
+	return s.Approve(draft)
+}
+
 func denied(t *testing.T, s *Session) {
 	t.Helper()
 	_, listErr := s.List()
 	_, readErr := s.Label("demo-01")
 	for _, err := range []error{
-		listErr, readErr, s.Add(Record{"demo-02", "Lamp"}),
+		listErr, readErr, approveExample(s, Record{"demo-02", "Lamp"}),
 		s.Rename("demo-01", "Other"), s.Delete("demo-01"),
 	} {
 		if !errors.Is(err, ErrAccess) {
@@ -80,7 +91,7 @@ func TestAccessAccountIsolation(t *testing.T) {
 	d := fixture(t, t.TempDir(), a, b)
 	alice, bob := login(t, d, a), login(t, d, b)
 	record := Record{"demo-01", "Studio tablet"}
-	if err := alice.Add(record); err != nil {
+	if err := approveExample(alice, record); err != nil {
 		t.Fatal(err)
 	}
 	if rows, err := bob.List(); err != nil || len(rows) != 0 {
@@ -92,7 +103,7 @@ func TestAccessAccountIsolation(t *testing.T) {
 			t.Fatalf("expected missing record, got %v", err)
 		}
 	}
-	if err := bob.Add(Record{record.ID, "Second tablet"}); err != nil {
+	if err := approveExample(bob, Record{record.ID, "Second tablet"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := bob.Rename(record.ID, "Desk tablet"); err != nil {
@@ -145,7 +156,7 @@ func TestAccessRestart(t *testing.T) {
 	a, b := demoKey(t), demoKey(t)
 	d := fixture(t, dir, a, b)
 	s := login(t, d, a)
-	if err := s.Add(Record{"demo-01", "Studio tablet"}); err != nil {
+	if err := approveExample(s, Record{"demo-01", "Studio tablet"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Close(); err != nil {
