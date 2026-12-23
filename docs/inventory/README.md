@@ -1,4 +1,4 @@
-# Castline Inventory · v0.2.0-rc.1
+# Castline Inventory · v0.2.0-rc.2
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -9,9 +9,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | Launch option | After shutdown | After a restart |
 | --- | --- | --- |
 | No flag | Temporary databases are removed | Empty accounts and new links |
-| `-data-dir` | Records and history stay in the chosen folder | Reuse that folder with new links |
+| `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.1** — All 34 Go tests passed on Fedora. Full browser restart and archive verification are pending. For the current source, follow the checkout instructions below.
+**Verification status for v0.2.0-rc.2** — The previous candidate passed 34 Go tests on Fedora. This candidate has 37 Go tests. Its Go, Chromium and archive checks are pending. For the current source, follow the checkout instructions below.
 
 ## Run on Fedora
 
@@ -27,7 +27,7 @@ go mod verify
 go run ./cmd/dashboard
 ```
 
-The terminal prints two private links valid for 15 minutes. Open the complete Cedar and Birch links in separate tabs on this computer. Anyone with a working link on the same computer can use that account. Keep links out of screenshots and logs. The page removes the key from the visible URL and keeps it in tab session storage for reloads.
+In temporary mode the terminal prints two private links valid for 15 minutes. Open the complete Cedar and Birch links in separate tabs on this computer. Anyone with a working link on the same computer can use that account. Keep links out of screenshots and logs. The page removes the key from the visible URL and keeps it in tab session storage for reloads.
 
 ## Check the demo
 
@@ -49,13 +49,32 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.2.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.2.0-rc.2 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
-Check for **Saved locally** above the Inventory heading. Use the two-account test above with a new directory. Stop with Ctrl+C and repeat the same command with the same folder. Use the newly printed links. Cedar should still show its revoked radio and two events. Birch should show its registered radio and one event. Previous links cannot sign in to the new process. Unapproved previews are discarded.
+### Sign in to saved mode
 
-Use a new directory or an empty private directory outside the repository. The dashboard creates it with mode 0700 and creates cedar.sqlite and birch.sqlite with mode 0600. The files contain unencrypted fictional inventory records and history. Anyone who can read those files or launch the dashboard against them has access to both accounts. This is a local demonstration with temporary links, not permanent user authentication.
+On the first launch with this version, including an upgrade from rc.1, the terminal shows a Cedar key and a Birch key once. Save each separately in a password manager. Keep the keys out of chat, screenshots and logs. They begin with `ci1_`. Use only the generated Castline keys.
 
-Use one dashboard at a time per directory. To back up saved mode, stop the dashboard and copy the entire private folder to a separate protected location. To test a restore, copy the backup to a new private directory and start with that path. Check both histories before relying on the copy. Keep both account files together. If the folder is incomplete or the owner check fails, leave the original intact and restore a known good copy. Do not rename one account file to the other.
+1. Open the current **Dashboard** URL printed by the terminal. The local port can change at restart.
+2. Paste one account key and select **Sign in**. The key selects Cedar or Birch. Use a separate browser window for the other account.
+3. Select **Sign out** to end that session. Signing in again as the same account replaces its old session and discards its pending preview. The other account is unaffected.
+4. After 15 minutes, sign in again with the same key. No server restart is required.
+
+Check for **Saved locally** above the Inventory heading. Use the two-account test above with a new directory. Stop with Ctrl+C and repeat the same command with the same folder. Open the newly printed dashboard URL and sign in with the original keys. Cedar should still show its revoked radio and two events. Birch should show its registered radio and one event. Sessions from the previous process are invalid. Unapproved previews are discarded.
+
+Use a new directory or an empty private directory outside the repository. The dashboard creates it with mode 0700 and creates cedar.sqlite and birch.sqlite with mode 0600. The files contain unencrypted fictional inventory records and history. The private file `login.v1` holds two key hashes. Keep it with the databases. A person with filesystem access can read the SQLite files directly or replace the sign-in configuration. Use a trusted local machine.
+
+Use one dashboard at a time per directory. To back up saved mode, stop the dashboard and copy the entire private folder to a separate protected location. To test a restore, copy the backup to a new private directory and start with that path. Check both histories before relying on the copy. Keep both account files and `login.v1` together. Restoring an older backup also restores the key hashes from that backup. If the folder is incomplete or the owner check fails, leave the original intact and restore a known good copy. Do not rename one account file to the other.
+
+### Replace lost saved keys
+
+Stop every dashboard using that folder first. From `docs/inventory`, run the following only if both account keys should be replaced. It invalidates both old keys on subsequent launches and preserves records and history.
+
+```sh
+go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory" -reset-keys
+```
+
+Save both replacement keys when printed. The command exits. Start the dashboard again without `-reset-keys`.
 
 ## Stop, reset and recover
 
@@ -63,11 +82,11 @@ Press Ctrl+C in the server terminal. In temporary mode, normal shutdown removes 
 
 If the page keeps loading, check whether the terminal job is stopped. Run `jobs -l` in that shell and use `fg` for the stopped dashboard job. Ctrl+Z suspends the process. Ctrl+C stops it. Each launch can choose a different port, so always use the newest links.
 
-If a request fails, refresh to check the current state before repeating it. For an expired session, stop the demo and start a new one. For a missing link, reopen the complete link from the running terminal. An interrupted process may leave a temporary inventory-dashboard-* directory. It is not reused on restart.
+If a request fails, refresh to check the current state before repeating it. In saved mode, sign in again after expiry. In temporary mode, restart the demo to get new links. For a missing link, reopen the complete link from the running terminal. An interrupted process may leave a temporary inventory-dashboard-* directory. It is not reused on restart.
 
 ## Test and package from source
 
-From docs/inventory, run `bash release.sh check` to verify modules, run vet and execute all 34 Go tests with the race detector. The root module skips this nested module.
+From docs/inventory, run `bash release.sh check` to verify modules, run vet and execute all 37 Go tests with the race detector. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -83,9 +102,9 @@ On a supported runner with Chromium dependencies installed, the script builds ju
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.2.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.2.0-rc.1-linux-amd64.tar.gz
-cd castline-inventory-v0.2.0-rc.1-linux-amd64
+sha256sum -c castline-inventory-v0.2.0-rc.2-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.2.0-rc.2-linux-amd64.tar.gz
+cd castline-inventory-v0.2.0-rc.2-linux-amd64
 ./dashboard
 ```
 
