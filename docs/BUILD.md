@@ -159,4 +159,5 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `b8e050d` | Offline registration and terminal review added | Verified on Fedora at `325b210` below |
 | 2026-12-23 | `325b210` | Fedora Go suite | 18 inventory tests passed in 1.049s and 1 terminal prompt test passed in 1.023s |
 | 2026-12-23 | `325b210` | Manual terminal review on Fedora | Entering `APPROVE` for `demo-01` (Studio tablet) returned `Records saved: 1` |
-| 2026-12-23 | `31f6c3a` | Standalone dashboard | Client logic passed in Node with mock responses. Browser layout, local HTTP run and 23-test Go suite pending. |
+| 2026-12-23 | `31f6c3a` | Standalone dashboard | Client logic passed in Node with mock responses. Desktop rendering verified below. Full 23-test Go suite pending. |
+| 2026-12-23 | Fedora desktop | Local dashboard screenshot review | Cedar shows 0 registered and 6 samples. New record opens with ID 07 and the item name field focused. Approval and account separation still need browser verification. |
