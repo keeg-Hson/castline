@@ -1,4 +1,20 @@
 # Local runbook
+
+## Standalone inventory
+
+From the repository root, run the checks and start the dashboard with saved mode enabled.
+
+```sh
+cd docs/inventory
+export CGO_ENABLED=1 GOWORK=off
+bash release.sh check
+go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
+```
+
+Use the complete account links printed by the current process. Confirm **Saved locally** before adding fictional records. To test a restart, press Ctrl+C, repeat the last command and use the new links. Omitting `-data-dir` starts a disposable demo. See [backup, restore and troubleshooting](inventory/README.md) and [release verification](BUILD.md).
+
+## Main application
+
 1. Run `make`.
 2. Start `bin/anchor-api` and visit http://127.0.0.1:8080/dashboard/.
 3. Run `bin/anchor-sensor -consent` to print local inventory.
