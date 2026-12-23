@@ -1,6 +1,14 @@
 # castline
 
-<img width="1312" height="1199" alt="CASTLINE2" src="https://github.com/user-attachments/assets/2e7aae41-df31-4d95-b889-4535737f925b" />
+<p align="center">
+  <img width="260" alt="Castline" src="https://github.com/user-attachments/assets/2e7aae41-df31-4d95-b889-4535737f925b" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/keeg-Hson/castline/blob/main/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/keeg-Hson/castline?color=99704c" /></a>
+  <a href="https://github.com/keeg-Hson/castline/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/keeg-Hson/castline?color=99704c" /></a>
+  <a href="https://github.com/keeg-Hson/castline/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/keeg-Hson/castline?color=99704c" /></a>
+</p>
 
 Single-use enrollment links that turn a recipient's machine into a named,
 revocable checkpoint, and feed the result into ARTEX.
