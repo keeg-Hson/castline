@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.2.0-rc.2"
+const version = "v0.2.0-rc.3"
 
 //go:embed logo.webp.b64
 var logo string
@@ -49,6 +49,7 @@ type input struct {
 }
 
 type result struct {
+	Expiry  int64
 	Name    string
 	Saved   bool
 	Records []inventory.Record
@@ -62,7 +63,7 @@ var errStale = errors.New("the preview is out of date")
 func (p *workspace) handle(in input) (result, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := result{Name: p.name, Saved: p.saved}
+	out := result{Name: p.name, Saved: p.saved, Expiry: p.session.ExpiresAt().UnixMilli()}
 	s := p.session
 	switch in.Action {
 	case "list":
@@ -161,6 +162,13 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			return
 		}
 		switch {
+		case (r.Method == "GET" || r.Method == "HEAD") && r.URL.Path == "/healthz":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			if r.Method == "GET" {
+				io.WriteString(w, "ok\n")
+			}
+			return
 		case r.Method == "GET" && r.URL.Path == "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			io.WriteString(w, html)
@@ -252,7 +260,29 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 	})
 }
 
-func run(dir string, reset bool) error {
+func listenLocal(port int) (net.Listener, error) {
+	if port < 0 || port > 65535 {
+		return nil, errors.New("port must be between 0 and 65535 (0 selects a free port)")
+	}
+	ln, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return nil, fmt.Errorf("cannot open local port %d, choose another -port or use -port 0: %w", port, err)
+	}
+	return ln, nil
+}
+
+func run(dir string, reset bool, port int) error {
+	var ln net.Listener
+	var host string
+	if !reset {
+		listener, err := listenLocal(port)
+		if err != nil {
+			return err
+		}
+		ln = listener
+		defer ln.Close()
+		host = ln.Addr().String()
+	}
 	image, err := base64.StdEncoding.DecodeString(logo)
 	if err != nil {
 		return err
@@ -280,12 +310,6 @@ func run(dir string, reset bool) error {
 		return err
 	}
 	defer d.Close()
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	defer ln.Close()
-	host := ln.Addr().String()
 	accounts := make(map[string]*workspace)
 	var login *localLogin
 	fmt.Println("Castline Inventory", version)
@@ -330,6 +354,7 @@ func run(dir string, reset bool) error {
 }
 
 func main() {
+	port := flag.Int("port", 0, "localhost port (0 selects a free port)")
 	dir := flag.String("data-dir", "", "private local folder for Cedar and Birch (omit for temporary mode)")
 	reset := flag.Bool("reset-keys", false, "replace both saved inventory login keys and exit")
 	flag.Parse()
@@ -337,7 +362,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*dir, *reset); err != nil {
+	if err := run(*dir, *reset, *port); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
