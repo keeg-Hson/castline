@@ -1,6 +1,6 @@
 # Castline device inventory MVP
 
-The first demo uses a local server and synthetic device records. A signed-in owner can approve a device, see it after a restart, revoke its registration and review the history. The demo needs no access to another machine.
+The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. Stopping the server removes the temporary databases. The SQLite reopen test separately verifies persistence when the database file is retained.
 
 ## Baseline review · 2026-12-23
 
@@ -78,7 +78,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 29 passing tests (five persistence, six access, seven registration, four history, one terminal prompt and six dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 31 passing tests (five persistence, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -153,6 +153,12 @@ Use the local dashboard instructions above. This check only changes the status o
 
 A confirmation applies to the reviewed record only. A new preview replaces the previous one in that account. The dashboard uses the account as the actor. Its SQLite history records the item ID, label, action and UTC time, without session keys. The browser formats times locally. Pre-existing records with unknown registration times are marked **Imported**. History survives page reloads and reopening the same database. Closing the temporary dashboard with Ctrl+C removes the database and its history.
 
+## Standalone inventory release candidate
+
+The [installation and release guide](inventory/README.md) covers version `v0.1.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 31-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history and shutdown cleanup before creating the Linux archive and checksum.
+
+The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -176,3 +182,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `c3a2287` | Standalone revocation and account history | SQLite checks and simulated client checks passed. Native 29-test suite and manual dashboard verification pending. |
 | 2026-12-23 | Fedora desktop | Birch browser review and approval | `test item` (`demo-07`) appeared under Registered. Account history showed one registration at 17:51:09 local time. Revocation, cross-account checks and the 29-test run remain unverified. |
 | 2026-12-23 | Fedora desktop | Revocation verified in a separate dashboard run | `test123` (`demo-07`) registered at 17:58:13 and revoked at 17:58:53 local time. The Revoked filter showed the item, counts changed to 0 registered and 1 revoked, and both events remained visible. Cross-account browser verification and the 29-test run remain pending. |
+| 2026-12-23 | `6a2efe8` | Inventory v0.1.0-rc.1 preparation | SQLite checks, simulated client checks, workflow YAML parsing and script syntax passed. Go and Chromium unavailable locally. No CI result or verified binary yet. |
