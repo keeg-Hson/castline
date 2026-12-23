@@ -8,10 +8,10 @@ From the repository root, run the checks and start the dashboard with saved mode
 cd docs/inventory
 export CGO_ENABLED=1 GOWORK=off
 bash release.sh check
-go run ./cmd/dashboard -port 8787 -data-dir "$HOME/.local/share/castline-inventory"
+go run ./cmd/dashboard -port 0 -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Check that startup succeeded on port 8787. In another terminal, `curl -fsS --max-time 3 http://127.0.0.1:8787/healthz` should print `ok`. If the port is occupied, use `-port 0` and follow the address printed by the dashboard.
+Open the URL printed after `Dashboard` by this launch. To check responsiveness, append `healthz` to its trailing slash. If a fixed port is already in use, startup fails. The page on that port belongs to another process. Do not enter inventory keys there.
 
 Save both account keys privately when first printed. Open the Dashboard URL and sign in with the Cedar or Birch key. Confirm **Saved locally** before adding fictional records. To test a restart, press Ctrl+C, repeat the last command, open the new dashboard URL and sign in with the same key. For an expired session, sign in again. After an interrupted change, wait for the automatic inventory refresh and check history before retrying. Omitting `-data-dir` starts a disposable demo. See [backup, restore and troubleshooting](inventory/README.md) and [release verification](BUILD.md).
 
