@@ -174,3 +174,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `31f6c3a` | Standalone dashboard | Client logic passed in Node with mock responses. Desktop rendering verified below. Full 23-test Go suite pending. |
 | 2026-12-23 | Fedora desktop | Local dashboard screenshot review | Cedar shows 0 registered and 6 samples. New record opens with ID 07 and the item name field focused. Approval and account separation still need browser verification. |
 | 2026-12-23 | `c3a2287` | Standalone revocation and account history | SQLite checks and simulated client checks passed. Native 29-test suite and manual dashboard verification pending. |
+| 2026-12-23 | Fedora desktop | Birch browser review and approval | `test item` (`demo-07`) appeared under Registered. Account history showed one registration at 17:51:09 local time. Revocation, cross-account checks and the 29-test run remain unverified. |
