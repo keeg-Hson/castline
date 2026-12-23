@@ -155,7 +155,7 @@ A confirmation applies to the reviewed record only. A new preview replaces the p
 
 ## Standalone inventory release candidate
 
-**Fedora verification.** All 31 race-enabled Go tests passed at `4ea7b22`, including HTTP account isolation. The Chromium run and archive verification are still pending.
+**Verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
 The [installation and release guide](inventory/README.md) covers version `v0.1.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 31-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history and shutdown cleanup before creating the Linux archive and checksum.
 
@@ -186,3 +186,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | Fedora desktop | Revocation verified in a separate dashboard run | `test123` (`demo-07`) registered at 17:58:13 and revoked at 17:58:53 local time. The Revoked filter showed the item, counts changed to 0 registered and 1 revoked, and both events remained visible. Cross-account browser verification and the 29-test run remain pending. |
 | 2026-12-23 | `6a2efe8` | Inventory v0.1.0-rc.1 preparation | SQLite checks, simulated client checks, workflow YAML parsing and script syntax passed. Go and Chromium unavailable locally. No CI result or verified binary yet. |
 | 2026-12-23 | `4ea7b22` | Fedora Linux amd64, `go1.26.11-X:nodwarf5`, `bash release.sh check` | Modules verified and vet passed. All 31 race-enabled tests passed (22 inventory, 8 dashboard, 1 review). Check mode stops before Chromium and packaging. |
+| 2026-12-23 | Fedora Linux amd64 | Full `bash release.sh` run with Go 1.26.11 and Playwright 1.62.0 | All 31 tests passed. Playwright used the Ubuntu 24.04 fallback Chromium build. Browser lifecycle, isolation and cleanup passed. The generated v0.1.0-rc.1 archive passed its SHA-256 check. |
