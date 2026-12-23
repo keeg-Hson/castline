@@ -78,7 +78,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 19 passing tests (five persistence, six access, seven registration and one terminal prompt check), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for 23 passing tests (five persistence, six access, seven registration, one terminal prompt and four dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -119,6 +119,28 @@ A session calls `Review` to create an in-memory draft, then `Preview` to read a 
 
 The terminal command provides the user prompt. The session API enforces call order but cannot establish that a human read the preview. This example is independent of the application API.
 
+## Local inventory dashboard
+
+From the repository root on Fedora, run the following commands.
+
+```sh
+cd docs/inventory
+export CGO_ENABLED=1 GOWORK=off
+go test -race -count=1 -v ./...
+go vet ./...
+go run ./cmd/dashboard
+```
+
+The server binds to a free port on 127.0.0.1. It prints two private account links, Cedar and Birch. Open each complete link in a separate tab on the same computer. Each link grants access to that demo account for 15 minutes from startup. Keep links out of screenshots and shared logs. The page stores the key in tab session storage for reloads and removes it from the address bar.
+
+1. In Cedar, choose **Registered**. The initial inventory should be empty.
+2. Select **Samples**, search for **Studio tablet**, then select **Review** and **Cancel**. Verify that the registered count stays at zero.
+3. Review the same item again and select **Approve**. Refresh the page. Cedar should have one registered record. In Birch the tablet should still be an unsaved sample.
+4. Use **New record** for a fictional item such as `demo-07`, **Desk radio**. Preview its fields before approving. Try the ID again to check the duplicate warning.
+5. Open the base URL without its fragment in a fresh private window to check the missing-link message.
+
+The six samples are suggestions. Registered rows come from the temporary SQLite inventory. Only one preview is active per account. A later preview invalidates the previous one. Ctrl+C stops the server and removes both temporary inventories. Restarting creates fresh demo accounts. The server has no connection to the main application.
+
 ## Change history
 
 Keep each commit limited to one file. Review the diff and verify the GitHub author and committer for each commit. Run the relevant checks after each change and repeat the complete local demo at the end of each milestone.
@@ -137,3 +159,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `b8e050d` | Offline registration and terminal review added | Verified on Fedora at `325b210` below |
 | 2026-12-23 | `325b210` | Fedora Go suite | 18 inventory tests passed in 1.049s and 1 terminal prompt test passed in 1.023s |
 | 2026-12-23 | `325b210` | Manual terminal review on Fedora | Entering `APPROVE` for `demo-01` (Studio tablet) returned `Records saved: 1` |
+| 2026-12-23 | `31f6c3a` | Standalone dashboard | Client logic passed in Node with mock responses. Browser layout, local HTTP run and 23-test Go suite pending. |
