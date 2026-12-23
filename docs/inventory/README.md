@@ -4,6 +4,15 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 [Roadmap and planned OT inventory integration](ROADMAP.md)
 
+## Choose a storage mode
+
+| Launch option | After shutdown | After a restart |
+| --- | --- | --- |
+| No flag | Temporary databases are removed | Empty accounts and new links |
+| `-data-dir` | Records and history stay in the chosen folder | Reuse that folder with new links |
+
+**Verification status for v0.2.0-rc.1** — All 34 Go tests passed on Fedora. Full browser restart and archive verification are pending. For the current source, follow the checkout instructions below.
+
 ## Run on Fedora
 
 For a packaged build, verify the archive with its accompanying checksum, extract it and run `./dashboard` inside the extracted directory. Use a build for your operating system and CPU.
@@ -51,6 +60,8 @@ Use one dashboard at a time per directory. To back up saved mode, stop the dashb
 ## Stop, reset and recover
 
 Press Ctrl+C in the server terminal. In temporary mode, normal shutdown removes both temporary databases, including their history. Reloading the browser preserves records while the process is running. Restarting temporary mode creates new keys and empty accounts. There is no backup or restore for these disposable records. Never enter real device data.
+
+If the page keeps loading, check whether the terminal job is stopped. Run `jobs -l` in that shell and use `fg` for the stopped dashboard job. Ctrl+Z suspends the process. Ctrl+C stops it. Each launch can choose a different port, so always use the newest links.
 
 If a request fails, refresh to check the current state before repeating it. For an expired session, stop the demo and start a new one. For a missing link, reopen the complete link from the running terminal. An interrupted process may leave a temporary inventory-dashboard-* directory. It is not reused on restart.
 
