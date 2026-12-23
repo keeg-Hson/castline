@@ -60,6 +60,8 @@ This verifies the example schema only. The Go store still needs its own implemen
 
 ## Standalone Go inventory
 
+**Standalone persistence milestone complete.** The Fedora run verified the five scenarios below on 2026-12-23. The reopen test closes and reopens a SQLite file within one process.
+
 Use Go 1.22 or newer, CGO and a C compiler. On Fedora, install GCC with `sudo dnf install gcc` if missing. The first run downloads the pinned SQLite driver. SQLite itself is bundled with the driver.
 
 From the repository root, run the following in a subshell so the current directory stays unchanged.
@@ -92,3 +94,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `bc9d098` | Offline example with SQLite 3.55.0 | 5 of 5 passed |
 | 2026-12-23 | `bc9d098` | Owner reran Python example on Fedora | 5 of 5 passed |
 | 2026-12-23 | `c028e1c` | Python scenarios using the Go example's table definition | 5 of 5 passed, native Go run pending |
+| 2026-12-23 | Fedora checkout | Owner ran `go mod verify`, `go test -v -count=1 ./...` and `go vet ./...` in `docs/inventory` | Modules verified, 5 of 5 Go tests passed in 0.008s, no vet diagnostics |
