@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.2.0-rc.1"
+const version = "v0.2.0-rc.2"
 
 //go:embed logo.webp.b64
 var logo string
@@ -143,6 +143,14 @@ func (p *workspace) handle(in input) (result, error) {
 }
 
 func handler(host string, accounts map[string]*workspace, image []byte) http.Handler {
+	return dashboardHandler(host, accounts, image, nil)
+}
+
+func dashboardHandler(host string, accounts map[string]*workspace, image []byte, login *localLogin) http.Handler {
+	html := page
+	if login != nil {
+		html = strings.Replace(page, "<body>", `<body data-login="saved">`, 1)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
@@ -155,13 +163,13 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 		switch {
 		case r.Method == "GET" && r.URL.Path == "/":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			io.WriteString(w, page)
+			io.WriteString(w, html)
 			return
 		case r.Method == "GET" && r.URL.Path == "/logo.webp":
 			w.Header().Set("Content-Type", "image/webp")
 			w.Write(image)
 			return
-		case r.Method != "POST" || r.URL.Path != "/inventory":
+		case r.Method != "POST":
 			http.NotFound(w, r)
 			return
 		}
@@ -169,7 +177,32 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 			http.Error(w, "Use the local dashboard.", 403)
 			return
 		}
-		p := accounts[r.Header.Get("X-Demo-Key")]
+		token := r.Header.Get("X-Demo-Key")
+		if login != nil {
+			switch r.URL.Path {
+			case "/login":
+				login.loginHTTP(w, r)
+				return
+			case "/logout":
+				login.lookup(token, true)
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+		if r.URL.Path != "/inventory" {
+			http.NotFound(w, r)
+			return
+		}
+		var p *workspace
+		if login != nil {
+			p = login.lookup(token, false)
+			if p == nil {
+				http.Error(w, "Sign in with your Castline key.", http.StatusUnauthorized)
+				return
+			}
+		} else {
+			p = accounts[token]
+		}
 		if p == nil {
 			http.Error(w, "Open a complete account link from your terminal.", 401)
 			return
@@ -194,7 +227,12 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 		out, err := p.handle(in)
 		switch {
 		case errors.Is(err, inventory.ErrAccess):
-			http.Error(w, "Session expired. Restart the dashboard and use a fresh link.", 401)
+			if login != nil {
+				login.lookup(token, true)
+				http.Error(w, "Session expired. Sign in again.", 401)
+			} else {
+				http.Error(w, "Session expired. Restart the dashboard and use a fresh link.", 401)
+			}
 		case errors.Is(err, sql.ErrNoRows):
 			http.Error(w, "Record not found in this account.", 404)
 		case errors.Is(err, inventory.ErrRevoked):
@@ -214,14 +252,13 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 	})
 }
 
-func run(dir string) error {
+func run(dir string, reset bool) error {
 	image, err := base64.StdEncoding.DecodeString(logo)
 	if err != nil {
 		return err
 	}
 	saved := dir != ""
 	open := inventory.OpenSavedDemo
-	message := "Records remain on disk after shutdown."
 	if !saved {
 		dir, err = os.MkdirTemp("", "inventory-dashboard-")
 		if err != nil {
@@ -229,7 +266,6 @@ func run(dir string) error {
 		}
 		defer os.RemoveAll(dir)
 		open = inventory.OpenDemo
-		message = "Temporary records are removed on shutdown."
 	}
 	a, err := inventory.NewDemoKey()
 	if err != nil {
@@ -251,23 +287,36 @@ func run(dir string) error {
 	defer ln.Close()
 	host := ln.Addr().String()
 	accounts := make(map[string]*workspace)
+	var login *localLogin
 	fmt.Println("Castline Inventory", version)
-	fmt.Println("Private links expire in 15 minutes. Stop with Ctrl+C.", message)
-	for n, key := range []inventory.DemoKey{a, b} {
-		s, err := d.SignIn(key)
+	if saved {
+		hashes, err := loadLogin(dir, reset, os.Stdout)
 		if err != nil {
 			return err
 		}
-		token, err := inventory.NewDemoKey()
-		if err != nil {
-			return err
+		if reset {
+			return nil
 		}
-		id := hex.EncodeToString(token[:])
-		name := []string{"Cedar", "Birch"}[n]
-		accounts[id] = &workspace{name: name, session: s, saved: saved}
-		fmt.Printf("%s: http://%s/#%s\n", name, host, id)
+		login = &localLogin{demo: d, keys: [2]inventory.DemoKey{a, b}, hashes: hashes, sessions: accounts}
+		fmt.Println("Local sign-in. Sessions last 15 minutes. Ctrl+C stops the dashboard and keeps your records.")
+		fmt.Printf("Dashboard: http://%s/\n", host)
+	} else {
+		fmt.Println("Private links expire in 15 minutes. Ctrl+C stops the dashboard and removes temporary records.")
+		for n, key := range []inventory.DemoKey{a, b} {
+			s, err := d.SignIn(key)
+			if err != nil {
+				return err
+			}
+			token, err := inventory.NewDemoKey()
+			if err != nil {
+				return err
+			}
+			id := hex.EncodeToString(token[:])
+			accounts[id] = &workspace{name: names[n], session: s}
+			fmt.Printf("%s: http://%s/#%s\n", names[n], host, id)
+		}
 	}
-	server := &http.Server{Handler: handler(host, accounts, image), ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	server := &http.Server{Handler: dashboardHandler(host, accounts, image, login), ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go func() {
@@ -282,12 +331,13 @@ func run(dir string) error {
 
 func main() {
 	dir := flag.String("data-dir", "", "private local folder for Cedar and Birch (omit for temporary mode)")
+	reset := flag.Bool("reset-keys", false, "replace both saved inventory login keys and exit")
 	flag.Parse()
-	if flag.NArg() != 0 {
+	if flag.NArg() != 0 || (*reset && *dir == "") {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(*dir); err != nil {
+	if err := run(*dir, *reset); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
