@@ -12,15 +12,37 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
-def register(page, name):
+def register(page, name, interrupt=False):
     page.locator("#new").click()
     page.locator("#number").fill("07")
     page.locator("#label").fill(name)
     page.locator("#submit").click()
     expect(page.locator("#heading")).to_have_text("Review record")
     expect(page.locator("#item")).to_have_text(name)
-    page.locator("#submit").click()
-    expect(page.locator("#notice")).to_have_text("Record approved and saved.")
+    if interrupt:
+        # Deliver one approval, then simulate the browser losing the reply.
+        actions = []
+
+        def drop_reply(route):
+            actions.append(route.request.post_data_json["Action"])
+            if len(actions) == 1:
+                response = route.fetch()
+                if not response.ok:
+                    raise RuntimeError("Approval failed before disconnect")
+                route.abort()
+            else:
+                route.continue_()
+
+        page.route("**/inventory", drop_reply)
+        page.locator("#submit").click()
+        expect(page.locator("#notice")).to_contain_text("Retrying")
+        expect(page.locator("#notice")).to_contain_text("Reconnected", timeout=10000)
+        page.unroute("**/inventory", drop_reply)
+        if actions != ["approve", "list"]:
+            raise RuntimeError("Unexpected recovery requests")
+    else:
+        page.locator("#submit").click()
+        expect(page.locator("#notice")).to_have_text("Record approved and saved.")
     page.locator('[data-filter="Registered"]').click()
     expect(page.locator("#rows tr")).to_have_count(1)
     expect(page.locator("#rows")).to_contain_text(name)
@@ -48,19 +70,25 @@ def check(browser, links, mode, keys=None):
             page.goto(links[name])
         expect(page.locator("#account")).to_have_text(name + " account")
         expect(page.locator("#mode")).to_have_text(mode)
+        expect(page.locator("#clock")).to_have_text(re.compile(r"^\d{2}:\d{2}$"))
+        health = context.request.get(page.url.split("#")[0].split("?")[0] + "healthz")
+        if not health.ok or health.text().strip() != "ok":
+            raise RuntimeError("Local health check failed")
         expect(page.locator("#rows tr")).to_have_count(6)
         if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
             raise RuntimeError("Horizontal overflow in " + name)
         pages[name] = page
 
     cedar, birch = pages["Cedar"], pages["Birch"]
+    before = cedar.locator("#clock").inner_text()
+    expect(cedar.locator("#clock")).not_to_have_text(before, timeout=4000)
     cedar.locator("#query").fill("Studio tablet")
     expect(cedar.locator("#rows tr")).to_have_count(1)
     cedar.locator("#rows button").click()
     cedar.locator("#cancel").click()
     expect(cedar.locator("#notice")).to_contain_text("Nothing was saved")
     expect(cedar.locator("#eventCount")).to_have_text("0 events")
-    register(cedar, "Cedar radio")
+    register(cedar, "Cedar radio", interrupt=True)
     birch.reload()
     expect(birch.locator("#eventCount")).to_have_text("0 events")
     register(birch, "Birch radio")
@@ -143,7 +171,10 @@ def main(binary):
             keys = {}
             with running(binary, folder, *args, keys=keys) as previous:
                 check(browser, previous, "Saved locally", keys)
-            with running(binary, folder, *args, keys=keys) as links:
+            port = previous["Cedar"].split(":")[-1].strip("/")
+            with running(binary, folder, *args, "-port", port, keys=keys) as links:
+                if links != previous:
+                    raise RuntimeError("Requested port was not reused")
                 pages = {}
                 for name, url in links.items():
                     page = browser.new_page()
