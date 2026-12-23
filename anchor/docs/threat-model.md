@@ -1,0 +1,2 @@
+# Threat model
+Untrusted requests, replay, unauthorized enrollment and sensitive data leakage are primary risks. Demo controls: loopback binding, HTTP timeouts, explicit local consent, token expiry and in-memory replay protection. Missing production controls include authenticated operator sessions, durable replay state, key binding, TLS, rate limiting and audit retention. Do not expose the demo externally.
