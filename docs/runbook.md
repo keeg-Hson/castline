@@ -11,7 +11,7 @@ bash release.sh check
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Use the complete account links printed by the current process. Confirm **Saved locally** before adding fictional records. To test a restart, press Ctrl+C, repeat the last command and use the new links. Omitting `-data-dir` starts a disposable demo. See [backup, restore and troubleshooting](inventory/README.md) and [release verification](BUILD.md).
+Save both account keys privately when first printed. Open the Dashboard URL and sign in with the Cedar or Birch key. Confirm **Saved locally** before adding fictional records. To test a restart, press Ctrl+C, repeat the last command, open the new dashboard URL and sign in with the same key. For an expired session, sign in again. Omitting `-data-dir` starts a disposable demo. See [backup, restore and troubleshooting](inventory/README.md) and [release verification](BUILD.md).
 
 ## Main application
 
