@@ -4,10 +4,11 @@ The standalone inventory tracks equipment records locally. The last fully packag
 
 ## v0.2.0 · Local storage and reliability
 
-- **Implemented and tested in Go** — Opt-in saved mode retains separate records, revocations and history for Cedar and Birch. Temporary mode remains the default. Both modes generate fresh access links at startup. All 34 Go tests passed on Fedora.
-- **Pending release verification** — Run the compiled dashboard through the Chromium restart check and verify the v0.2.0-rc.1 archive.
-- **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that old links fail.
-- **Planned** — Permanent account sign-in, visible session expiry, configurable localhost port, automatic reconnection after connection loss and a tested backup and restore procedure. Saved data alone does not provide permanent user authentication.
+- **Implemented and tested in Go** — Opt-in saved mode retains separate records, revocations and history for Cedar and Birch. Temporary mode remains the default. The rc.1 build passed all 34 Go tests on Fedora.
+- **Implemented in rc.2, verification pending** — Saved accounts use persistent Castline keys with sign-in, sign-out and replacement of old sessions. Temporary mode still prints two links. Run the 37 Go tests before packaging.
+- **Pending release verification** — Run the compiled dashboard through the Chromium restart check and verify the v0.2.0-rc.2 archive.
+- **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that previous sessions fail while saved account keys continue working.
+- **Planned** — A visible session expiry, configurable localhost port, automatic reconnection after connection loss and a tested backup and restore procedure. Saved data alone does not provide permanent user authentication.
 
 ## v0.3.0 · Operational technology inventory
 
