@@ -83,6 +83,25 @@ td{border:none;padding:0}.item{font-size:14px;gap:10px}.item i{width:32px;height
 td:nth-child(2){grid-area:2/1;padding-left:42px}td:nth-child(3){grid-area:3/1;padding-left:42px}
 td:last-child{grid-area:1/2/4/3}td button{padding:6px}.count{border:0;padding:12px}
 }
+
+.revoked,.danger{color:#f0aa91}
+.revoked:before{background:currentColor}
+button.danger{background:#392820;border-color:#82503d}
+button.danger:hover{background:#523329;color:#ffd8c9}
+#activity{margin-top:20px}
+#activity summary{cursor:pointer;list-style-position:inside;padding:17px 22px;font-weight:600;color:var(--gold)}
+#activity summary small{float:right;font-weight:400}
+#events>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:14px 22px;border-top:1px solid var(--line)}
+#events strong{font-size:13px;min-width:92px}
+#events span{flex:1;overflow-wrap:anywhere}
+#events time,#times{font-size:13px;color:var(--muted)}
+#times{white-space:pre-line;margin-bottom:12px}
+@media(max-width:720px){
+ .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ #events time{width:100%}
+ #events>div{padding:12px}
+ #activity summary{padding:14px}
+}
 </style>
 </head>
 <body>
@@ -103,6 +122,7 @@ td:last-child{grid-area:1/2/4/3}td button{padding:6px}.count{border:0;padding:12
 <div class="tabs" aria-label="Filter inventory" role="group">
 <button data-filter="All" aria-pressed="true">All <span></span></button>
 <button data-filter="Registered" aria-pressed="false">Registered <span></span></button>
+<button data-filter="Revoked" aria-pressed="false">Revoked <span></span></button>
 <button data-filter="Samples" aria-pressed="false">Samples <span></span></button>
 </div>
 <label class="search"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 6 6"/></svg><input id="query" type="search" placeholder="Search by name or ID" aria-label="Search by name or ID"></label>
@@ -112,6 +132,10 @@ td:last-child{grid-area:1/2/4/3}td button{padding:6px}.count{border:0;padding:12
 <div id="empty" hidden><p id="emptyText"></p><button id="reset">Show all items</button></div>
 <div class="count" id="count" aria-live="polite"></div>
 </section>
+<details class="sheet" id="activity">
+<summary>Account history <small id="eventCount"></small></summary>
+<div id="events"></div>
+</details>
 </main>
 <footer><span>Fictional items only · Data clears when the demo stops</span><button id="refresh">↻ Refresh</button></footer>
 <dialog id="dialog" aria-labelledby="heading">
@@ -121,7 +145,7 @@ td:last-child{grid-area:1/2/4/3}td button{padding:6px}.count{border:0;padding:12
 <label for="number">Two-digit ID (00–99)</label><input id="number" required pattern="[0-9]{2}" maxlength="2" inputmode="numeric">
 <label for="label">Fictional item name</label><input id="label" required maxlength="40" placeholder="e.g. Studio tablet">
 </div>
-<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p class="sub" id="explain"></p></div>
+<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="times"></p><p class="sub" id="explain"></p></div>
 <p id="warning" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit">Preview</button></div>
 </form>
@@ -146,6 +170,7 @@ for(let n=0;n<32;n++){
 const key=location.hash.slice(1)||sessionStorage.getItem('inventoryKey')||'';
 if(location.hash){sessionStorage.setItem('inventoryKey',key);history.replaceState(null,'','/')}
 addEventListener('hashchange',()=>location.reload());
+let events=[],decision='',selected=null;
 let items=[],filter='All',ticket='',ready=false,busy=false;
 function notice(text,error=false){el('notice').className=error?'error':'';el('notice').textContent=text}
 function setFilter(value){
@@ -153,13 +178,34 @@ function setFilter(value){
  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
  render();
 }
+function stamp(e){
+ return e.At?new Date(e.At).toLocaleString():'Time unknown';
+}
+function showHistory(){
+ el('events').replaceChildren();
+ el('eventCount').textContent=events.length===1?'1 event':events.length+' events';
+ if(!events.length){
+  el('events').appendChild(document.createElement('div')).textContent=ready?'No activity yet.':'History unavailable.';
+ }
+ for(const e of events){
+  const line=el('events').appendChild(document.createElement('div'));
+  const action=line.appendChild(document.createElement('strong'));
+  action.textContent=e.Action;
+  action.className=e.Action==='Revoked'?'revoked':e.Action==='Registered'?'saved':'';
+  line.appendChild(document.createElement('span')).textContent=e.Label;
+  line.appendChild(document.createElement('code')).textContent=e.ID;
+  line.appendChild(document.createElement('time')).textContent=stamp(e);
+ }
+}
 function render(){
  const q=el('query').value.trim().toLowerCase();
- const matching=items.filter(x=>(filter==='All'||(filter==='Registered')===x.saved)&&
+ const matching=items.filter(x=>(filter==='All'||filter===x.status)&&
   (x.Label.toLowerCase().includes(q)||x.ID.includes(q)));
- const total=items.filter(x=>x.saved).length;
- el('summary').textContent=ready?total+' registered · '+(items.length-total)+' sample items':'Inventory unavailable';
- document.querySelectorAll('[data-filter] span').forEach((span,i)=>span.textContent=[items.length,total,items.length-total][i]);
+ const total=items.filter(x=>x.status==='Registered').length;
+ const revoked=items.filter(x=>x.status==='Revoked').length;
+ const samples=items.length-total-revoked;
+ el('summary').textContent=ready?total+' registered · '+revoked+' revoked · '+samples+' samples':'Inventory unavailable';
+ document.querySelectorAll('[data-filter] span').forEach((span,i)=>span.textContent=[items.length,total,revoked,samples][i]);
  el('rows').replaceChildren();
  for(const x of matching){
   const row=el('rows').insertRow();
@@ -169,13 +215,13 @@ function render(){
   item.querySelector('span').textContent=x.Label;
   row.insertCell().appendChild(document.createElement('code')).textContent=x.ID;
   const status=row.insertCell().appendChild(document.createElement('span'));
-  status.className=x.saved?'status saved':'status';status.textContent=x.saved?'Registered':'Sample';
+  status.className=x.status==='Revoked'?'status revoked':x.saved?'status saved':'status';status.textContent=x.saved?x.status:'Sample';
   const button=row.insertCell().appendChild(document.createElement('button'));
   button.textContent=x.saved?'View  ›':'Review  ›';button.setAttribute('aria-label',button.textContent+' '+x.Label);
-  button.onclick=()=>x.saved?details(x,false):request('review',x);
+  button.onclick=()=>x.saved?details(x,'view'):request('review',x);
  }
  el('empty').hidden=matching.length>0;
- el('emptyText').textContent=!ready?'Check your account link.':q?'No matching items.':filter==='Registered'?'No registered items yet.':'No sample items left.';
+ el('emptyText').textContent=!ready?'Check your account link.':q?'No matching items.':filter==='Registered'?'No registered items yet.':filter==='Revoked'?'No revoked items.':'No sample items left.';
  el('reset').hidden=!ready;
  el('count').textContent=ready?matching.length+' of '+items.length+' items · Samples are saved only after approval.':'No records loaded';
 }
@@ -184,13 +230,22 @@ function show(){
  el('warning').textContent='';el('owner').textContent=el('account').textContent;
  if(!el('dialog').open)el('dialog').showModal();
 }
-function details(x,pending){
+function details(x,mode){
+ selected=x;
+ decision=mode;
+ const view=mode==='view', revoke=mode==='revoke';
  el('fields').hidden=true;el('fields').querySelectorAll('input').forEach(i=>i.disabled=true);
- el('details').hidden=false;el('heading').textContent=pending?'Review record':'Registered item';
+ el('details').hidden=false;
+ el('heading').textContent=view?x.status+' item':revoke?'Revoke registration?':'Review record';
  el('item').textContent=x.Label;el('id').textContent=x.ID;
- el('explain').textContent=pending?'Approval saves these two fields in this temporary account.':'Saved in this temporary account.';
- el('submit').hidden=!pending;el('submit').textContent='Approve';el('cancel').textContent=pending?'Cancel':'Close';show();
- requestAnimationFrame(()=>el('cancel').focus());
+ el('times').textContent=mode==='approve'?'':events.filter(e=>e.ID===x.ID).map(e=>e.Action+' · '+stamp(e)).join('\n');
+ el('explain').textContent=view?(x.status==='Revoked'?'Revoked records stay in the account history.':'Saved in this temporary account.'):
+  revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':'Approval saves these two fields in this temporary account.';
+ el('submit').hidden=view&&x.status==='Revoked';
+ el('submit').className=view||revoke?'danger':'primary';
+ el('submit').textContent=view?'Revoke…':revoke?'Confirm revocation':'Approve';
+ el('cancel').textContent=view?'Close':'Cancel';
+ show();requestAnimationFrame(()=>el('cancel').focus());
 }
 function lock(value){
  busy=value;
@@ -204,14 +259,19 @@ async function request(Action,extra={}){
   const res=await fetch('/inventory',{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Key':key},
    body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,Ticket:ticket})});
   if(!res.ok){
-   if(res.status===401||res.status===403){ready=false;items=[];el('account').textContent='Link required';el('initial').textContent='–';render()}
+   if(res.status===401||res.status===403){ready=false;items=[];events=[];showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';render()}
    throw new Error(await res.text());
   }
   const data=await res.json(),saved=data.Records||[];
   ready=true;el('account').textContent=data.Name+' account';el('initial').textContent=data.Name[0];
-  items=saved.map(x=>({...x,saved:true})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false})));
+  events=data.History||[];
+  showHistory();
+  const revoked=new Set(events.filter(e=>e.Action==='Revoked').map(e=>e.ID));
+  items=saved.map(x=>({...x,saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
   ticket=data.Ticket||'';render();
-  if(Action==='review'){details(data.Preview,true);return}
+  if(Action==='review'){details(data.Preview,'approve');return}
+  if(Action==='review-revoke'){details(data.Preview,'revoke');return}
+  if(Action==='revoke'){reset();setFilter('Revoked');notice('Registration revoked. History retained.')}
   el('dialog').close();
   if(Action==='approve'){reset();notice('Record approved and saved.')}
   if(Action==='cancel')notice('Review cancelled. Nothing was saved.');
@@ -222,12 +282,13 @@ async function request(Action,extra={}){
  }finally{lock(false)}
 }
 el('new').onclick=()=>{
+ decision='';selected=null;el('submit').className='primary';
  el('fields').hidden=false;el('details').hidden=true;el('form').reset();
  el('fields').querySelectorAll('input').forEach(i=>i.disabled=false);
  el('number').value=Array.from({length:100},(_,n)=>String((n+7)%100).padStart(2,'0')).find(n=>!items.some(x=>x.ID==='demo-'+n))||'';
  el('heading').textContent='New record';el('submit').hidden=false;el('submit').textContent='Preview';el('cancel').textContent='Cancel';show();el('label').focus();
 };
-el('form').onsubmit=e=>{e.preventDefault();if(ticket)request('approve');else if(!el('fields').hidden)request('review',{ID:'demo-'+el('number').value,Label:el('label').value})};
+el('form').onsubmit=e=>{e.preventDefault();if(decision==='view'&&selected.status==='Registered')request('review-revoke',selected);else if(ticket)request(decision);else if(!el('fields').hidden)request('review',{ID:'demo-'+el('number').value,Label:el('label').value})};
 function cancel(){if(busy)return;if(ticket)request('cancel');else el('dialog').close()}
 el('cancel').onclick=cancel;el('dialog').oncancel=e=>{e.preventDefault();cancel()};
 el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>request('list');
