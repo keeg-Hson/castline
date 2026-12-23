@@ -84,6 +84,8 @@ The example is a nested module. A root-level Go test run skips it. The inventory
 
 ## Offline account isolation
 
+**Offline access tests complete.** All six access checks and five persistence checks passed on Fedora on 2026-12-23.
+
 The trusted demo host creates two independent keys with `NewDemoKey` and supplies them to `OpenDemo` with a private directory. Retain the same keys to reopen the same inventories. The tests keep their keys in memory and use disposable directories. No key is checked into the repository.
 
 Each key selects a separate SQLite file. A successful `SignIn` returns a session for one account. Only the latest session for that account is valid. Logout, closing the demo or reaching 15 minutes ends access. The tests advance a clock without waiting in real time.
@@ -109,4 +111,5 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `bc9d098` | Owner reran Python example on Fedora | 5 of 5 passed |
 | 2026-12-23 | `c028e1c` | Python scenarios using the Go example's table definition | 5 of 5 passed, native Go run pending |
 | 2026-12-23 | Fedora checkout | Owner ran `go mod verify`, `go test -v -count=1 ./...` and `go vet ./...` in `docs/inventory` | Modules verified, 5 of 5 Go tests passed in 0.008s, no vet diagnostics |
-| 2026-12-23 | `6573d36` | Six offline access checks added | Go test and vet results pending |
+| 2026-12-23 | `6573d36` | Six offline access checks added | Tests passed on Fedora (see below), separate vet result unconfirmed |
+| 2026-12-23 | Fedora checkout | Owner ran the standalone Go inventory suite | 11 of 11 passed in 0.017s |
