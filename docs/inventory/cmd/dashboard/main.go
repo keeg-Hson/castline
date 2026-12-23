@@ -1,0 +1,223 @@
+// Command dashboard runs a disposable, loopback-only fictional inventory.
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"time"
+
+	inventory "example.com/inventorydemo"
+)
+
+//go:embed index.html
+var page string
+
+//go:embed logo.webp.b64
+var logo string
+
+type workspace struct {
+	mu      sync.Mutex
+	name    string
+	session *inventory.Session
+	draft   inventory.Registration
+	ticket  string
+}
+
+type input struct {
+	Action string
+	ID     string
+	Label  string
+	Ticket string
+}
+
+type result struct {
+	Name    string
+	Records []inventory.Record
+	Preview *inventory.Record
+	Ticket  string
+}
+
+var errStale = errors.New("the preview is out of date")
+
+func (p *workspace) handle(in input) (result, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := result{Name: p.name}
+	s := p.session
+	switch in.Action {
+	case "list":
+	case "review":
+		if len(in.Label) > 160 || strings.ContainsAny(in.Label, "\r\n\t") {
+			return out, inventory.ErrInvalidRecord
+		}
+		draft, err := s.Review(inventory.Record{ID: in.ID, Label: strings.TrimSpace(in.Label)})
+		if err != nil {
+			return out, err
+		}
+		r, err := s.Preview(draft)
+		if err != nil {
+			return out, err
+		}
+		key, err := inventory.NewDemoKey()
+		if err != nil {
+			return out, err
+		}
+		p.draft, p.ticket = draft, hex.EncodeToString(key[:])
+		out.Preview, out.Ticket = &r, p.ticket
+	case "approve", "cancel":
+		if in.Ticket == "" || in.Ticket != p.ticket {
+			return out, errStale
+		}
+		draft := p.draft
+		p.draft, p.ticket = inventory.Registration{}, ""
+		var err error
+		if in.Action == "approve" {
+			err = s.Approve(draft)
+		} else {
+			err = s.Cancel(draft)
+		}
+		if err != nil {
+			return out, err
+		}
+	default:
+		return out, inventory.ErrInvalidRecord
+	}
+	records, err := s.List()
+	out.Records = records
+	return out, err
+}
+
+func handler(host string, accounts map[string]*workspace, image []byte) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		if r.Host != host {
+			http.Error(w, "Invalid host", 403)
+			return
+		}
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, page)
+			return
+		case r.Method == "GET" && r.URL.Path == "/logo.webp":
+			w.Header().Set("Content-Type", "image/webp")
+			w.Write(image)
+			return
+		case r.Method != "POST" || r.URL.Path != "/inventory":
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
+			http.Error(w, "Use the local dashboard.", 403)
+			return
+		}
+		p := accounts[r.Header.Get("X-Demo-Key")]
+		if p == nil {
+			http.Error(w, "Open a complete account link from your terminal.", 401)
+			return
+		}
+		var in input
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF {
+			http.Error(w, "Invalid request.", 400)
+			return
+		}
+		out, err := p.handle(in)
+		switch {
+		case errors.Is(err, inventory.ErrAccess):
+			http.Error(w, "Session expired. Restart the demo to create fresh accounts.", 401)
+		case errors.Is(err, inventory.ErrDuplicate):
+			http.Error(w, "That ID is already registered. Choose another ID.", 409)
+		case errors.Is(err, errStale):
+			http.Error(w, "Preview expired. Review the item again.", 409)
+		case errors.Is(err, inventory.ErrInvalidRecord):
+			http.Error(w, "Use a two-digit ID and a short, nonempty label.", 400)
+		case err != nil:
+			http.Error(w, "Could not load inventory. Refresh before retrying.", 500)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(out)
+		}
+	})
+}
+
+func run() error {
+	image, err := base64.StdEncoding.DecodeString(logo)
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "inventory-dashboard-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	a, err := inventory.NewDemoKey()
+	if err != nil {
+		return err
+	}
+	b, err := inventory.NewDemoKey()
+	if err != nil {
+		return err
+	}
+	d, err := inventory.OpenDemo(dir, a, b)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	host := ln.Addr().String()
+	accounts := make(map[string]*workspace)
+	fmt.Println("Private demo links expire in 15 minutes. Ctrl+C closes the demo and removes its data.")
+	for n, key := range []inventory.DemoKey{a, b} {
+		s, err := d.SignIn(key)
+		if err != nil {
+			return err
+		}
+		token, err := inventory.NewDemoKey()
+		if err != nil {
+			return err
+		}
+		id := hex.EncodeToString(token[:])
+		name := []string{"Cedar", "Birch"}[n]
+		accounts[id] = &workspace{name: name, session: s}
+		fmt.Printf("%s: http://%s/#%s\n", name, host, id)
+	}
+	server := &http.Server{Handler: handler(host, accounts, image), ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		server.Close()
+	}()
+	if err := server.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
