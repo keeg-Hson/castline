@@ -78,9 +78,23 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for five passing tests, a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
+Look for eleven passing tests (five persistence and six access checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. It has no network or API dependency.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
+
+## Offline account isolation
+
+The trusted demo host creates two independent keys with `NewDemoKey` and supplies them to `OpenDemo` with a private directory. Retain the same keys to reopen the same inventories. The tests keep their keys in memory and use disposable directories. No key is checked into the repository.
+
+Each key selects a separate SQLite file. A successful `SignIn` returns a session for one account. Only the latest session for that account is valid. Logout, closing the demo or reaching 15 minutes ends access. The tests advance a clock without waiting in real time.
+
+From `docs/inventory`, run just the six new checks using this command.
+
+```sh
+CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run '^TestAccess' ./...
+```
+
+The tests cover unknown credentials, invalid setup, cross-account access including shared record IDs, logout and replacement, expiry and reopening with the keys in reverse order. These checks exercise the in-process session interface. Anyone with direct file access can bypass it. This example provides no web login or protection against a local filesystem user. Deleting a fictional label is separate from registration revocation.
 
 ## Change history
 
@@ -95,3 +109,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `bc9d098` | Owner reran Python example on Fedora | 5 of 5 passed |
 | 2026-12-23 | `c028e1c` | Python scenarios using the Go example's table definition | 5 of 5 passed, native Go run pending |
 | 2026-12-23 | Fedora checkout | Owner ran `go mod verify`, `go test -v -count=1 ./...` and `go vet ./...` in `docs/inventory` | Modules verified, 5 of 5 Go tests passed in 0.008s, no vet diagnostics |
+| 2026-12-23 | `6573d36` | Six offline access checks added | Go test and vet results pending |
