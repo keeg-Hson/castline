@@ -127,10 +127,6 @@ func (s *Session) use(fn func(*Inventory) error) error {
 	return fn(s.owner.store)
 }
 
-func (s *Session) Add(records ...Record) error {
-	return s.use(func(i *Inventory) error { return i.Add(records...) })
-}
-
 func (s *Session) Rename(id, label string) error {
 	return s.use(func(i *Inventory) error { return i.Rename(id, label) })
 }
