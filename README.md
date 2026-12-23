@@ -1,5 +1,7 @@
 # castline
 
+<img width="1312" height="1199" alt="CASTLINE2" src="https://github.com/user-attachments/assets/2e7aae41-df31-4d95-b889-4535737f925b" />
+
 Single-use enrollment links that turn a recipient's machine into a named,
 revocable checkpoint, and feed the result into ARTEX.
 
