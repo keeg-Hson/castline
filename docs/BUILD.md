@@ -2,9 +2,9 @@
 
 The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. By default, stopping the server removes the temporary databases. Saved mode keeps the two account files and their history in a private folder.
 
-## Current work · v0.2.0-rc.1
+## Current work · v0.2.0-rc.2
 
-**Fedora check passed.** All 34 race-enabled Go tests passed, including saved-mode reopen and account isolation. The owner also confirmed the dashboard renders. The full Chromium restart and packaging run for this version is still pending.
+**Current verification** — The previous rc.1 build passed 34 race-enabled Go tests on Fedora. The rc.2 build adds saved-mode sign-in and three Go tests. Its 37-test suite, Chromium restart checks and archive verification remain pending.
 
 Start the standalone dashboard from the repository root with saved mode enabled:
 
@@ -14,7 +14,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-Check for **Saved locally**. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the fresh links. The old links and pending previews expire with the process. Omitting the flag creates a temporary demo. See the [inventory guide](inventory/README.md) for backup and restore instructions.
+Save the two private Castline keys when first printed. Open the Dashboard URL and sign in with one key. Check for **Saved locally**. Sign out and verify the form returns. Stop with Ctrl+C and repeat the last command to reopen the inventory. Use the same key at the new address. Browser sessions and pending previews expire with the process. Omitting the flag creates a temporary demo. See the [inventory guide](inventory/README.md) for backup and restore instructions.
 
 The [roadmap](inventory/ROADMAP.md) schedules operational technology (OT) inventory integration after the local storage work. The first OT milestone will extend the same account-scoped records with optional equipment, firmware, zone, criticality and maintenance information from offline sources.
 
@@ -94,7 +94,7 @@ From the repository root, run the following in a subshell so the current directo
 )
 ```
 
-Look for 34 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eight dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. The HTTP integration tests use loopback and require no external service.
+Look for 37 passing tests (five persistence, three saved-mode, six access, seven registration, four history, one terminal prompt and eleven dashboard checks), a final `ok` and no vet diagnostics. Tests create temporary files and exercise reopening, duplicate IDs, missing records, rename and delete, and atomic rollback. The example only accepts IDs such as `demo-01`. The HTTP integration tests use loopback and require no external service.
 
 The example is a nested module. A root-level Go test run skips it. The inventory workflow checks this module on pushes to main that change the example or the workflow. The application store and API restart checks remain separate.
 
@@ -112,7 +112,7 @@ From `docs/inventory`, run just the six new checks using this command.
 CGO_ENABLED=1 GOWORK=off go test -count=1 -v -run '^TestAccess' ./...
 ```
 
-The tests cover unknown credentials, invalid setup, cross-account access including shared record IDs, logout and replacement, expiry and reopening with the keys in reverse order. These checks exercise the in-process session interface. Anyone with direct file access can bypass it. This example provides no web login or protection against a local filesystem user. Deleting a fictional label is separate from registration revocation.
+The tests cover unknown credentials, invalid setup, cross-account access including shared record IDs, logout and replacement, expiry and reopening with the keys in reverse order. These checks exercise the in-process session interface. Anyone with direct file access can bypass it. The saved dashboard adds a separate local sign-in screen. It cannot prevent direct access to SQLite files. Deleting a fictional label is separate from registration revocation.
 
 ## Review a fictional record
 
@@ -147,7 +147,7 @@ go vet ./...
 go run ./cmd/dashboard
 ```
 
-The server binds to a free port on 127.0.0.1. It prints two private account links, Cedar and Birch. Open each complete link in a separate tab on the same computer. Each link grants access to that demo account for 15 minutes from startup. Keep links out of screenshots and shared logs. The page stores the key in tab session storage for reloads and removes it from the address bar.
+The server binds to a free port on 127.0.0.1. In temporary mode it prints two private account links, Cedar and Birch. Open each complete link in a separate tab on the same computer. Each link grants access to that demo account for 15 minutes from startup. Keep links out of screenshots and shared logs. The page stores the key in tab session storage for reloads and removes it from the address bar.
 
 1. In Cedar, choose **Registered**. The initial inventory should be empty.
 2. Select **Samples**, search for **Studio tablet**, then select **Review** and **Cancel**. Verify that the registered count stays at zero.
@@ -173,7 +173,7 @@ A confirmation applies to the reviewed record only. A new preview replaces the p
 
 **v0.1.0-rc.1 verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
-The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.1`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 34-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup and saved-mode restart before creating the Linux archive and checksum.
+The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.2`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 37-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup, invalid key rejection, sign-out and saved-mode restart before creating the Linux archive and checksum.
 
 The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
 
@@ -209,3 +209,4 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | Fedora Linux amd64 | Full `bash release.sh` run with Go 1.26.11 and Playwright 1.62.0 | All 31 tests passed. Playwright used the Ubuntu 24.04 fallback Chromium build. Browser lifecycle, isolation and cleanup passed. The generated v0.1.0-rc.1 archive passed its SHA-256 check. |
 | 2026-12-23 | `068fa81` | v0.2.0-rc.1 local storage | SQLite reopen checks for two owners and simulated dashboard checks passed. Go and Chromium restart checks pending. OT inventory remains planned. |
 | 2026-12-23 | Fedora Linux amd64 | v0.2.0-rc.1, Go 1.26.11, `bash release.sh check` | Modules and vet passed. All 34 race-enabled tests passed (25 inventory, 8 dashboard, 1 review). Saved-mode tests covered restart, missing or swapped files, shared files, symlinks and directory permissions. Owner reported the dashboard looked good. |
+| 2026-12-23 | `de51232` | Saved inventory sign-in, v0.2.0-rc.2 | Simulated client checks passed for temporary mode, rejected keys, sign-in and clearing tab data on logout. Browser test script compiled. Go and Chromium runs pending. |
