@@ -13,7 +13,11 @@
 Single-use enrollment links that turn a recipient's machine into a named,
 revocable checkpoint, and feed the result into ARTEX.
 
-Go module root is the repo root. Everything below runs from here.
+## Standalone inventory
+
+[Run the dashboard](docs/inventory/README.md) · [Verification history](docs/BUILD.md) · [OT roadmap](docs/inventory/ROADMAP.md) · [Architecture](ARCHITECTURE.md)
+
+The local inventory demo uses fictional records and supports temporary or saved SQLite storage. Its Go module lives in `docs/inventory`. The build commands and implementation status below apply to the main application at the repository root.
 
 ## Build
 
@@ -46,4 +50,4 @@ CI fails if it does.
 
 ## Runbook
 
-`docs/runbook.md`.
+[Local runbook](docs/runbook.md).
