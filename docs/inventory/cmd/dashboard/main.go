@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
@@ -33,6 +34,7 @@ type workspace struct {
 	session *inventory.Session
 	draft   inventory.Registration
 	ticket  string
+	revoke  string
 }
 
 type input struct {
@@ -45,6 +47,7 @@ type input struct {
 type result struct {
 	Name    string
 	Records []inventory.Record
+	History []inventory.Event
 	Preview *inventory.Record
 	Ticket  string
 }
@@ -58,6 +61,28 @@ func (p *workspace) handle(in input) (result, error) {
 	s := p.session
 	switch in.Action {
 	case "list":
+	case "review-revoke":
+		label, err := s.Label(in.ID)
+		if err != nil {
+			return out, err
+		}
+		events, err := s.History()
+		if err != nil {
+			return out, err
+		}
+		for _, event := range events {
+			if event.ID == in.ID && event.Action == "Revoked" {
+				return out, inventory.ErrRevoked
+			}
+		}
+		key, err := inventory.NewDemoKey()
+		if err != nil {
+			return out, err
+		}
+		p.draft = inventory.Registration{}
+		p.revoke, p.ticket = in.ID, hex.EncodeToString(key[:])
+		out.Preview = &inventory.Record{ID: in.ID, Label: label}
+		out.Ticket = p.ticket
 	case "review":
 		if len(in.Label) > 160 || strings.ContainsAny(in.Label, "\r\n\t") {
 			return out, inventory.ErrInvalidRecord
@@ -74,19 +99,28 @@ func (p *workspace) handle(in input) (result, error) {
 		if err != nil {
 			return out, err
 		}
+		p.revoke = ""
 		p.draft, p.ticket = draft, hex.EncodeToString(key[:])
 		out.Preview, out.Ticket = &r, p.ticket
-	case "approve", "cancel":
+	case "approve", "cancel", "revoke":
 		if in.Ticket == "" || in.Ticket != p.ticket {
 			return out, errStale
 		}
-		draft := p.draft
-		p.draft, p.ticket = inventory.Registration{}, ""
+		if in.Action != "cancel" && (in.Action == "revoke") != (p.revoke != "") {
+			return out, errStale
+		}
+		draft, id := p.draft, p.revoke
+		p.draft, p.ticket, p.revoke = inventory.Registration{}, "", ""
 		var err error
-		if in.Action == "approve" {
+		switch in.Action {
+		case "approve":
 			err = s.Approve(draft)
-		} else {
-			err = s.Cancel(draft)
+		case "revoke":
+			err = s.Revoke(id)
+		case "cancel":
+			if id == "" {
+				err = s.Cancel(draft)
+			}
 		}
 		if err != nil {
 			return out, err
@@ -95,7 +129,11 @@ func (p *workspace) handle(in input) (result, error) {
 		return out, inventory.ErrInvalidRecord
 	}
 	records, err := s.List()
+	if err != nil {
+		return out, err
+	}
 	out.Records = records
+	out.History, err = s.History()
 	return out, err
 }
 
@@ -142,8 +180,12 @@ func handler(host string, accounts map[string]*workspace, image []byte) http.Han
 		switch {
 		case errors.Is(err, inventory.ErrAccess):
 			http.Error(w, "Session expired. Restart the demo to create fresh accounts.", 401)
+		case errors.Is(err, sql.ErrNoRows):
+			http.Error(w, "Record not found in this account.", 404)
+		case errors.Is(err, inventory.ErrRevoked):
+			http.Error(w, "This registration was already revoked.", 409)
 		case errors.Is(err, inventory.ErrDuplicate):
-			http.Error(w, "That ID is already registered. Choose another ID.", 409)
+			http.Error(w, "That ID is already in use. Choose another ID.", 409)
 		case errors.Is(err, errStale):
 			http.Error(w, "Preview expired. Review the item again.", 409)
 		case errors.Is(err, inventory.ErrInvalidRecord):
