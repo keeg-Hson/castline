@@ -11,6 +11,6 @@ The repository contains two Go modules with separate build and test commands.
 
 The browser sends requests to the loopback dashboard. Each demo account has its own session and SQLite database. Previewing a record holds it in memory. Approval writes the reviewed fields and a history event. Revocation retains the record, its ID and the event history.
 
-Temporary mode discards the databases on normal shutdown. Saved mode reopens the same account files and checks their owner labels. Browser links, sessions and pending decisions are discarded at restart. See the [storage and session boundaries](docs/threat-model.md).
+Temporary mode discards the databases on normal shutdown. Saved mode reopens the same account files and checks their owner labels. Saved mode verifies a generated account key against the local verifier file and issues an in-memory session. Account keys survive restarts. Temporary links, sessions and pending decisions do not. See the [storage and session boundaries](docs/threat-model.md).
 
 The [OT roadmap](docs/inventory/ROADMAP.md) describes planned metadata for offline inventory. It does not describe a deployed integration.
