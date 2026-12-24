@@ -6,7 +6,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Candidate status · v0.4.0-rc.1** — Five Python recovery tests, direct SQLite checks and dashboard simulations passed. The full Go, Chromium and packaging run is pending.
+**Verified candidate · v0.4.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at `dce40df` with Go 1.26.11. Module verification, vet, 47 race-enabled Go tests, five recovery tests, Chromium and the archive checksum all passed.
 
 **Previous verified candidate · v0.3.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at commit `6c8dc83` with Go 1.26.11. Module verification, vet, 44 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
@@ -67,7 +67,7 @@ Start a fresh temporary demo with `go run ./cmd/dashboard -port 0`. Open Cedar a
 4. Expand **Views & filters**. Choose **OT only**, **HMI**, **Training hall**, **Bench B**, **High** and **Overdue**. Only the edited panel should match. **Clear filters** resets the view, search and status tab.
 5. Revoke the panel. Its details and history remain visible. **Edit** and the overdue reminder disappear.
 
-The standard view includes samples and all saved items. **Without OT** shows saved items with no equipment details. **OT only** includes any saved item with at least one equipment field. Clear all equipment fields and approve to return an item to **Without OT**. A stale edit requires a refresh and a new preview.
+The standard view includes samples and all saved items. **Without OT** shows saved items with no OT details. These can include hardware or software labels. The dashboard has no dedicated software category or fields for application version, publisher or license. **OT only** includes any saved item with at least one equipment field. Clear all equipment fields and approve to return an item to **Without OT**. A stale edit requires a refresh and a new preview.
 
 The summary counts all items with OT details, including revoked ones. Critical and review counts cover active registrations only. Review reminders use the local calendar date when the dashboard renders. **Next 30 days** starts tomorrow. **Due today** is separate. Reminders appear in the dashboard only. Use **Refresh** if the date changes while the page is open.
 
