@@ -14,13 +14,38 @@ from playwright.sync_api import expect, sync_playwright
 from snapshot import copy_inventory
 
 
+EQUIPMENT = {
+    "Class": "HMI", "Criticality": "High", "Maker": "Demo Works",
+    "Model": "Panel 3", "Firmware": "1.2", "Facility": "Training hall",
+    "Zone": "Bench A", "Serviced": "2026-09-03", "NextReview": "2027-03-03",
+    "Notes": "Check display",
+}
+
+
+def check_equipment(page, cedar):
+    values = page.locator("#otPreview dd")
+    if cedar:
+        expect(values).to_have_text(list(EQUIPMENT.values()))
+    else:
+        expect(values).to_have_count(0)
+
+
 def register(page, name, interrupt=False):
     page.locator("#new").click()
     page.locator("#number").fill("07")
     page.locator("#label").fill(name)
+    if name == "Cedar radio":
+        page.locator("#equipment summary").click()
+        for field, value in EQUIPMENT.items():
+            control = page.locator("#ot" + field)
+            if field in ("Class", "Criticality"):
+                control.select_option(label=value)
+            else:
+                control.fill(value)
     page.locator("#submit").click()
     expect(page.locator("#heading")).to_have_text("Review record")
     expect(page.locator("#item")).to_have_text(name)
+    check_equipment(page, name == "Cedar radio")
     if interrupt:
         # Deliver one approval, then simulate the browser losing the reply.
         actions = []
@@ -122,6 +147,9 @@ def check_history(pages):
         expect(page.locator("#rows")).to_contain_text(name + " radio")
         expect(page.locator("#rows code")).to_have_text("demo-07")
         expect(page.locator("#rows .status")).to_have_text(status)
+        page.locator("#rows button").click()
+        check_equipment(page, name == "Cedar")
+        page.locator("#cancel").click()
         page.locator("#activity summary").click()
         expect(page.locator("#events > div")).to_have_count(count)
         actions = ["Revoked", "Registered"] if count == 2 else ["Registered"]
