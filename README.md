@@ -1,53 +1,39 @@
-# castline
+# Castline
 
 <p align="center">
   <img width="260" alt="Castline" src="https://github.com/user-attachments/assets/2e7aae41-df31-4d95-b889-4535737f925b" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/keeg-Hson/castline/blob/main/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/keeg-Hson/castline?color=99704c" /></a>
+  <a href="https://github.com/keeg-Hson/castline/blob/main/docs/inventory/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/keeg-Hson/castline?color=99704c" /></a>
   <a href="https://github.com/keeg-Hson/castline/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/keeg-Hson/castline?color=99704c" /></a>
   <a href="https://github.com/keeg-Hson/castline/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/keeg-Hson/castline?color=99704c" /></a>
 </p>
 
-Single-use enrollment links that turn a recipient's machine into a named,
-revocable checkpoint, and feed the result into ARTEX.
+**Castline Inventory v0.7.0-rc.1** is a local inventory demo for fictional software, hardware and general records. Optional OT fields describe industrial equipment. The [Fedora verification run](docs/BUILD.md) passed at `f12e0a7`.
 
-## Standalone inventory
+[Inventory guide](docs/inventory/README.md) · [Project roadmap](docs/ROADMAP.md) · [Architecture](ARCHITECTURE.md) · [Runbook](docs/runbook.md)
 
-[Run the dashboard](docs/inventory/README.md) · [Verification history](docs/BUILD.md) · [OT roadmap](docs/inventory/ROADMAP.md) · [Architecture](ARCHITECTURE.md)
+## What works today
 
-The local inventory demo uses fictional records and supports temporary or saved SQLite storage. Its Go module lives in `docs/inventory`. The build commands and implementation status below apply to the main application at the repository root.
+The standalone dashboard supports two local accounts, reviewed registration and edits, record revocation, history, maintenance summaries, CSV and JSON downloads, reviewed imports and offline recovery.
 
-## Build
+The original project brief described single-use links, named revocable device checkpoints and ARTEX integration. The root module remains a prototype. Its enrollment client, connected dashboard and ARTEX integration are incomplete. See the [implementation review](docs/architecture.md) for the evidence.
 
-    go mod tidy
-    make sensor        # linux/amd64, static
-    make client
-    make mirror
+**Scope matters.** Inventory links open local demo accounts. Approving or revoking an inventory record changes stored data only. The dashboard does not enroll devices, monitor endpoints, survey networks or send data to ARTEX.
 
-## Layout
+## Try the inventory
 
-    cmd/anchor-api      our side: mint, enroll, relay, log sink
-    cmd/anchorctl       operator CLI
-    cmd/graph-mirror    pulls ARTEX state out over the checkpoint
-    cmd/anchor-client   ships to the other side
-    cmd/anchor-sensor   ships to the other side
-    internal/           private packages
-    web/lure/           pretext pages, embedded
+From the repository root on Fedora with Go 1.22 or newer and GCC installed, run the following commands.
 
-## Status
+```bash
+cd docs/inventory
+export CGO_ENABLED=1 GOWORK=off
+go run ./cmd/dashboard -port 0
+```
 
-Implemented: `netinfo`, `artex` (MCP + REST), `scope`, `recon`,
-`anchor-sensor`, `graph-mirror`.
-Stubbed: `anchor-api` handlers, `enroll`, `tunnel`, `relay`, `store`,
-`anchor-client`, dashboard.
+Open one of the private links printed by this process. Keep the links private. Use fictional records. Ctrl+C stops the temporary demo and removes its records. For persistent storage, see [saved mode](docs/inventory/README.md#keep-records-across-restarts).
 
-## Rule
+## Project direction
 
-`anchor-sensor` must not depend on `internal/store` or `database/sql`.
-CI fails if it does.
-
-## Runbook
-
-[Local runbook](docs/runbook.md).
+The [proposed security management roadmap](docs/ROADMAP.md) starts with authorization and offline evidence review for managed assets. The [inventory roadmap](docs/inventory/ROADMAP.md) tracks the separate, tested deliverable. The verified candidate is a local build, with no claim of a published release or production readiness.
