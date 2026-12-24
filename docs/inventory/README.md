@@ -1,4 +1,4 @@
-# Castline Inventory · v0.4.0-rc.1
+# Castline Inventory · v0.5.0-rc.1
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -6,7 +6,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Verified candidate · v0.4.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at `dce40df` with Go 1.26.11. Module verification, vet, 47 race-enabled Go tests, five recovery tests, Chromium and the archive checksum all passed.
+**Candidate · v0.5.0-rc.1** — Software and Hardware are available alongside General. Five offline recovery tests, direct SQLite checks and client simulations passed. The full Go, Chromium and archive checks are pending.
+
+**Previous verified candidate · v0.4.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at `dce40df` with Go 1.26.11. Module verification, vet, 47 race-enabled Go tests, five recovery tests, Chromium and the archive checksum all passed.
 
 **Previous verified candidate · v0.3.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at commit `6c8dc83` with Go 1.26.11. Module verification, vet, 44 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
@@ -45,6 +47,25 @@ In temporary mode the terminal prints two private links valid for 15 minutes. Op
 
 The ID stays reserved after revocation. Each account has one active preview. Starting another replaces it.
 
+## Try Software and Hardware
+
+Choose **New record → Asset type**. The item name identifies the fictional application or device. Each type has its own optional fields.
+
+| Type | Extra fields | Example |
+| --- | --- | --- |
+| General | None | Training kit |
+| Software | Publisher, version, license type, lifecycle | Studio Planner, Example Studio, 2.1, Open source, Active |
+| Hardware | Device type, manufacturer, hardware model, asset tag | Training panel, Peripheral, Demo Works, Panel 3, Bench-07 |
+
+The license field records a category. Never enter a license key. These are manual inventory records. Approval, lifecycle changes and revocation affect only the local inventory. No software is installed, discovered or removed.
+
+1. In Cedar, register the Software example with no OT fields. Approve it and check **Views & filters → Asset type → Software**. Search for **Example Studio**.
+2. Clear filters. Register the Hardware example under a different ID, expand **OT details** and choose **HMI**. Approve it.
+3. Choose **Hardware** and **OT only** together. The panel should appear. Choose **Software** and **Without OT** to see Studio Planner.
+4. Open **View → Edit** on the panel. Switch to **Software** and preview. Confirm that the hardware fields show as cleared and HMI remains. Cancel, refresh and confirm that the hardware details remain.
+
+The type filter applies to saved records. **General** includes earlier records regardless of whether they have OT details. Changing type replaces the previous type's fields on approval. The old values are visible in the preview only. OT fields stay independent. Search matches names, IDs and type-specific details.
+
 ## Try the OT fields
 
 Use temporary mode for a first look. If you already registered 07, accept the next free ID.
@@ -67,13 +88,13 @@ Start a fresh temporary demo with `go run ./cmd/dashboard -port 0`. Open Cedar a
 4. Expand **Views & filters**. Choose **OT only**, **HMI**, **Training hall**, **Bench B**, **High** and **Overdue**. Only the edited panel should match. **Clear filters** resets the view, search and status tab.
 5. Revoke the panel. Its details and history remain visible. **Edit** and the overdue reminder disappear.
 
-The standard view includes samples and all saved items. **Without OT** shows saved items with no OT details. These can include hardware or software labels. The dashboard has no dedicated software category or fields for application version, publisher or license. **OT only** includes any saved item with at least one equipment field. Clear all equipment fields and approve to return an item to **Without OT**. A stale edit requires a refresh and a new preview.
+The standard view includes samples and all saved items. **Without OT** shows saved items with no OT details. Use the independent **Asset type** filter to narrow this view. **OT only** includes any saved item with at least one equipment field. Clear all equipment fields and approve to return an item to **Without OT**. A stale edit requires a refresh and a new preview.
 
 The summary counts all items with OT details, including revoked ones. Critical and review counts cover active registrations only. Review reminders use the local calendar date when the dashboard renders. **Next 30 days** starts tomorrow. **Due today** is separate. Reminders appear in the dashboard only. Use **Refresh** if the date changes while the page is open.
 
 ### Try an upgrade on a copy
 
-Stop the previous dashboard, then follow the [recovery drill](#back-up-and-restore) with the new checkout. Keep the old backup untouched. Opening a restored copy adds any missing equipment and edit history tables to the existing SQLite files. Compare labels, states and history before adding anything. Repeat the OT exercise, stop the dashboard and reopen the same restored folder. Confirm the details persist. The existing three-file backup includes the new table.
+Stop the previous dashboard, then follow the [recovery drill](#back-up-and-restore) with the new checkout. Keep the old backup untouched. Opening a restored copy adds any missing asset, equipment and edit history tables to the existing SQLite files. Compare labels, states and history before adding anything. Repeat the Software and Hardware exercise, stop the dashboard and reopen the same restored folder. Confirm the details persist. The existing three-file backup includes the new table.
 
 ## Keep records across restarts
 
@@ -85,7 +106,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.4.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.5.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
@@ -102,7 +123,7 @@ Use a new directory or an empty private directory outside the repository. The da
 
 ### Back up and restore
 
-Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.4.0-rc.1 folder.
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.5.0-rc.1 folder.
 
 For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
 
@@ -158,7 +179,7 @@ If a request fails, refresh to check the current state before repeating it. In s
 
 ## Test and package from source
 
-From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 47 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
+From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 51 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -170,13 +191,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises filters, cancellation and approved zone changes, compares all ten Cedar equipment fields after revocation, restart and restore and checks that Birch has no inherited details. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises type filters, cancellation and approved zone changes. It checks that Cedar hardware retains its OT fields through revocation, restart and restore while Birch software with the same ID stays separate. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.4.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.4.0-rc.1-linux-amd64.tar.gz
-cd castline-inventory-v0.4.0-rc.1-linux-amd64
+sha256sum -c castline-inventory-v0.5.0-rc.1-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.5.0-rc.1-linux-amd64.tar.gz
+cd castline-inventory-v0.5.0-rc.1-linux-amd64
 ./dashboard
 ```
 
