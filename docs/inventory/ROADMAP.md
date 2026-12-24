@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.6.0-rc.1 (`f49f9c3`) on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.7.0-rc.1 (`f12e0a7`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -59,4 +59,4 @@ Use the [manual type exercise](README.md#try-software-and-hardware) to check typ
 
 **v0.7.0-rc.1 implemented** — Active registrations can be downloaded as CSV or JSON for the signed-in account. The maintenance summary lists upcoming and overdue reviews. The import preview shows proposed fields and rejects duplicate or reserved IDs. Approval writes the complete batch and its history in one transaction.
 
-**Verification pending** — Five offline recovery tests, a SQLite rollback check and simulated dashboard checks passed. Run `bash release.sh` for the 56 Go tests, five recovery tests, Chromium checks and archive verification. The [manual exercise](README.md#test-an-import-with-fictional-items) covers cancellation, duplicates and a cross-account copy using fictional records.
+**Verified on Fedora · 2026-12-24** — The full run passed 56 Go tests, five recovery tests, Chromium checks and the Linux amd64 archive checksum. Chromium exercised downloads, reserved IDs, cancellation, maintenance reminders and a JSON-to-CSV round trip in a restored copy. The [manual exercise](README.md#test-an-import-with-fictional-items) covers cancellation, duplicates and a cross-account copy using fictional records.
