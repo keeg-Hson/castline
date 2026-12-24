@@ -16,3 +16,7 @@ See [recorded results](../../docs/BUILD.md#full-inventory-verification-history) 
 ## Root application
 
 The inventory suite does not exercise the root application. There is no end-to-end test of device enrollment, connected checkpoints, remote revocation or ARTEX transfer. See the [implementation review](../../docs/architecture.md).
+
+## Proposed security review
+
+The [authorization, evidence and remediation cases](../../docs/SECURITY-REVIEW.md#acceptance-checklist) are a separate requirements exercise. None are counted in the inventory test totals. Record actual observations and evidence for each case before reporting a pass. The [worked example](../../docs/SECURITY-REVIEW.md#worked-example) illustrates expected decisions only.
