@@ -11,6 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from snapshot import copy_inventory
+
 
 def register(page, name, interrupt=False):
     page.locator("#new").click()
@@ -113,9 +115,14 @@ def check_history(pages):
         page.locator(f'[data-filter="{status}"]').click()
         expect(page.locator("#rows tr")).to_have_count(1)
         expect(page.locator("#rows")).to_contain_text(name + " radio")
+        expect(page.locator("#rows code")).to_have_text("demo-07")
+        expect(page.locator("#rows .status")).to_have_text(status)
         page.locator("#activity summary").click()
         expect(page.locator("#events > div")).to_have_count(count)
-        expect(page.locator("#events strong").first).to_have_text(status)
+        actions = ["Revoked", "Registered"] if count == 2 else ["Registered"]
+        expect(page.locator("#events strong")).to_have_text(actions)
+        expect(page.locator("#events code")).to_have_text(["demo-07"] * count)
+        expect(page.locator("#events span")).to_have_text([name + " radio"] * count)
         expect(page.locator("#events")).not_to_contain_text(
             "Birch radio" if name == "Cedar" else "Cedar radio"
         )
@@ -192,9 +199,24 @@ def main(binary):
                     expect(page.locator("#mode")).to_have_text("Saved locally")
                     pages[name] = page
                 check_history(pages)
+                for page in pages.values():
+                    page.close()
+
+            # Both copies run after shutdown and use only this run's fixtures.
+            root = Path(folder)
+            copy_inventory(root / "saved", root / "backup", restore=False)
+            copy_inventory(root / "backup", root / "restored", restore=True)
+            with running(binary, folder, "-data-dir", str(root / "restored")) as links:
+                pages = {}
+                for name, url in links.items():
+                    page = browser.new_page()
+                    sign_in(page, url, name, keys[name])
+                    expect(page.locator("#mode")).to_have_text("Saved locally")
+                    pages[name] = page
+                check_history(pages)
         finally:
             browser.close()
-        print("Browser lifecycle, isolation, cleanup and saved restart checks passed.")
+        print("Browser lifecycle, isolation, cleanup, restart and restore checks passed.")
 
 
 if __name__ == "__main__":
