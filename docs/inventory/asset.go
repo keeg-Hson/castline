@@ -104,15 +104,22 @@ func (i *Inventory) addWithDetails(r Record, o OT, a Asset) error {
 	if o == (OT{}) && a == (Asset{}) {
 		return i.Add(r)
 	}
-	data, err := json.Marshal(o)
-	if err != nil {
-		return err
-	}
 	tx, err := i.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := insertDetails(tx, r, o, a); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertDetails(tx *sql.Tx, r Record, o OT, a Asset) error {
+	data, err := json.Marshal(o)
+	if err != nil {
+		return err
+	}
 	result, err := tx.Exec("INSERT INTO examples(id,label) VALUES(?,?) ON CONFLICT(id) DO NOTHING", r.ID, r.Label)
 	if err != nil {
 		return err
@@ -129,8 +136,5 @@ func (i *Inventory) addWithDetails(r Record, o OT, a Asset) error {
 			return err
 		}
 	}
-	if err := saveAsset(tx, r.ID, a); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return saveAsset(tx, r.ID, a)
 }
