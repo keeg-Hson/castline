@@ -32,6 +32,7 @@ class SnapshotTest(unittest.TestCase):
                 db.executescript(schema("history.go", "historySchema"))
                 db.execute("INSERT INTO examples VALUES('demo-07', ?)", (role + " radio",))
                 if role == "Cedar":
+                    db.execute("INSERT INTO ot_details VALUES(?,?)", ("demo-07", '{"Class":"HMI"}'))
                     db.execute("INSERT INTO activity(id,label,action) SELECT id,label,'Revoked' FROM examples")
                 db.commit()
         for path in self.saved.iterdir():
@@ -54,6 +55,9 @@ class SnapshotTest(unittest.TestCase):
                 self.assertFalse(original.samefile(path))
         for role, actions in [("cedar", ["Registered", "Revoked"]), ("birch", ["Registered"])]:
             with closing(sqlite3.connect(self.restored / (role + ".sqlite"))) as db:
+                details = db.execute("SELECT id,details FROM ot_details").fetchall()
+                expected = [("demo-07", '{"Class":"HMI"}')] if role == "cedar" else []
+                self.assertEqual(details, expected)
                 events = db.execute("SELECT id,label,action FROM activity ORDER BY seq").fetchall()
                 self.assertEqual(events, [("demo-07", role.title() + " radio", a) for a in actions])
 
