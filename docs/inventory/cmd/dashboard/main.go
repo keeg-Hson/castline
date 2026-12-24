@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.2.0-rc.4"
+const version = "v0.3.0-rc.1"
 
 //go:embed logo.webp.b64
 var logo string
@@ -42,6 +42,7 @@ type workspace struct {
 }
 
 type input struct {
+	OT     inventory.OT
 	Action string
 	ID     string
 	Label  string
@@ -49,6 +50,8 @@ type input struct {
 }
 
 type result struct {
+	OT      map[string]inventory.OT
+	DraftOT inventory.OT
 	Expiry  int64
 	Name    string
 	Saved   bool
@@ -93,11 +96,11 @@ func (p *workspace) handle(in input) (result, error) {
 		if len(in.Label) > 160 || strings.ContainsAny(in.Label, "\r\n\t") {
 			return out, inventory.ErrInvalidRecord
 		}
-		draft, err := s.Review(inventory.Record{ID: in.ID, Label: strings.TrimSpace(in.Label)})
+		draft, err := s.ReviewOT(inventory.Record{ID: in.ID, Label: strings.TrimSpace(in.Label)}, in.OT)
 		if err != nil {
 			return out, err
 		}
-		r, err := s.Preview(draft)
+		r, ot, err := s.PreviewOT(draft)
 		if err != nil {
 			return out, err
 		}
@@ -107,7 +110,7 @@ func (p *workspace) handle(in input) (result, error) {
 		}
 		p.revoke = ""
 		p.draft, p.ticket = draft, hex.EncodeToString(key[:])
-		out.Preview, out.Ticket = &r, p.ticket
+		out.Preview, out.Ticket, out.DraftOT = &r, p.ticket, ot
 	case "approve", "cancel", "revoke":
 		if in.Ticket == "" || in.Ticket != p.ticket {
 			return out, errStale
@@ -139,6 +142,10 @@ func (p *workspace) handle(in input) (result, error) {
 		return out, err
 	}
 	out.Records = records
+	out.OT, err = s.Equipment()
+	if err != nil {
+		return out, err
+	}
 	out.History, err = s.History()
 	return out, err
 }
@@ -249,6 +256,8 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			http.Error(w, "That ID is already in use. Choose another ID.", 409)
 		case errors.Is(err, errStale):
 			http.Error(w, "Preview expired. Review the item again.", 409)
+		case errors.Is(err, inventory.ErrOT):
+			http.Error(w, inventory.ErrOT.Error(), 400)
 		case errors.Is(err, inventory.ErrInvalidRecord):
 			http.Error(w, "Use a two-digit ID and a short, nonempty label.", 400)
 		case err != nil:
