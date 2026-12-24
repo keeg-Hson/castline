@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.4.0-rc.1 (`dce40df`) on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.5.0-rc.1 (`a31b084`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -47,8 +47,14 @@ Registered items support reviewed label and equipment edits. Approval checks the
 
 **v0.5.0-rc.1 implemented** — Software records support publisher, version, license type and lifecycle. Hardware records support device type, manufacturer, model and asset tag. General remains the default for earlier items. OT details can accompany all three types. The type filter combines with status, search and OT filters.
 
-Use the [manual type exercise](README.md#try-software-and-hardware) to check type changes and cancellation. The five offline recovery tests passed, along with SQLite and simulated client checks. Run `bash release.sh` to verify 51 Go tests, five recovery tests, Chromium and the archive.
+Use the [manual type exercise](README.md#try-software-and-hardware) to check type changes and cancellation. The Fedora run at `a31b084` passed 51 Go tests, five recovery tests, Chromium and the Linux amd64 archive checksum.
 
-## Next · Reporting and imports
+## v0.6.0 · Local report preview
+
+**v0.6.0-rc.1 implemented** — A registered record offers a [field-by-field preview](README.md#preview-a-report-locally). It starts empty, clears on close and is unavailable for revoked records after refresh. It works entirely on the displayed fictional inventory. It provides no device enrollment, telemetry or external transfer.
+
+**Verification pending** — Five recovery tests and simulated client checks passed. Run `bash release.sh` to verify Go, Chromium and packaging.
+
+## Next · Offline exports and imports
 
 Add account-scoped exports, reviewed bulk imports, duplicate reporting and maintenance summaries. Test round trips with fictional fixtures and verify that one account cannot read another account's reports.
