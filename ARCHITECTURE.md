@@ -1,16 +1,26 @@
-# Castline architecture index
+# Castline architecture
 
-The repository contains two Go modules with separate build and test commands.
+[Implementation review](docs/architecture.md) · [Roadmap](docs/ROADMAP.md) · [Data handling](docs/threat-model.md)
 
-| Module | Scope | Documentation |
+## Two independent Go modules
+
+| Module | Purpose | Evidence |
 | --- | --- | --- |
-| Repository root | Main application | [Application architecture](docs/architecture.md) |
-| `docs/inventory` | Standalone local inventory for fictional records | [User guide](docs/inventory/README.md) · [Build and verification](docs/BUILD.md) |
+| Repository root | Original application prototype | Source review only. End-to-end device enrollment and ARTEX integration are absent. |
+| [docs/inventory](docs/inventory/README.md) | Loopback inventory for fictional records | [Verified v0.7.0-rc.1 build](docs/BUILD.md) on Fedora Linux amd64 |
 
-## Standalone inventory
+The modules have separate entry points, storage and test commands. The root test command skips the nested module. The inventory has no connection to the root prototype, ARTEX or industrial equipment.
 
-The browser sends requests to the loopback dashboard. Each demo account has its own session and SQLite database. Previewing a record holds it in memory. Approval writes the reviewed fields and a history event. Revocation retains the record, its ID and the event history.
+## Inventory data flow
 
-Temporary mode discards the databases on normal shutdown. Saved mode reopens the same account files and checks their owner labels. Saved mode verifies a generated account key against the local verifier file and issues an in-memory session. Account keys survive restarts. Temporary links, sessions and pending decisions do not. See the [storage and session boundaries](docs/threat-model.md).
+1. A local browser opens a temporary account link or signs in to saved mode. The Go dashboard binds to loopback. Cedar and Birch have separate SQLite files.
+2. A user enters or imports fictional records. General, Software and Hardware are base types. Optional operational technology (OT) fields apply independently to any type.
+3. The dashboard validates proposed data and holds the review in memory. Approval commits the change and its history together. An edit checks the record revision. A failed batch leaves no partial registrations.
+4. Revocation retains the ID and history. The record becomes read-only and is excluded from new active inventory downloads. It remains in the account database and backups.
+5. The single-item preview runs in the browser. CSV and JSON downloads include all active records for that account, independent of filters or selections in the preview.
 
-The [OT roadmap](docs/inventory/ROADMAP.md) describes planned metadata for offline inventory. It does not describe a deployed integration.
+## Lifetimes
+
+Temporary storage is removed on normal shutdown. Saved mode keeps the two databases and a local sign-in verifier file. Restarting invalidates browser sessions and pending decisions. Previously downloaded files have their own lifetime.
+
+See the [runbook](docs/runbook.md) for recovery and the [inventory roadmap](docs/inventory/ROADMAP.md) for version history.
