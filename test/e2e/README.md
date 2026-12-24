@@ -2,12 +2,17 @@
 
 ## Standalone inventory
 
-From `docs/inventory` run `bash release.sh check` to verify modules, run vet and run race-enabled Go tests, including a loopback HTTP lifecycle test. The repository root test command skips this nested module.
+Run the [build checks](../../docs/BUILD.md#reproduce-the-standalone-checks) in `docs/inventory`. The repository root test command skips this nested Go module.
 
-The full `bash release.sh` also starts the compiled dashboard in Chromium. It checks account separation, revocation, history, temporary cleanup and saved-mode restart with existing keys, invalid key rejection and sign-out. It also checks the session countdown and HTTP health endpoint, restarts on the same port and drops an approval response. The recovery request must read the list without repeating the approval. A successful Go check alone does not verify the browser or archive.
+| Command | Coverage |
+| --- | --- |
+| `bash release.sh check` | Module verification, vet, Go tests with race detection including HTTP lifecycle checks, and Python SQLite recovery tests |
+| `bash release.sh` | All fast checks plus the compiled dashboard in Chromium, packaging and verification of the archive checksum |
 
-See the [test prerequisites](../../docs/inventory/README.md) and [recorded results](../../docs/BUILD.md).
+The browser suite uses disposable fixtures. It checks account isolation, registration and revocation, recovery from a lost approval response, saved sign-in, logout, restart, restore, software and hardware fields, optional OT data, editing, filters and the local report preview. It also checks exports, reserved IDs, cancellation and batch import on a restored copy.
 
-## Main application
+See [recorded results](../../docs/BUILD.md#full-inventory-verification-history) and the [manual file exercise](../../docs/inventory/README.md#test-an-import-with-fictional-items).
 
-End-to-end enrollment is not implemented. Use unit tests and local health endpoint smoke tests.
+## Root application
+
+The inventory suite does not exercise the root application. There is no end-to-end test of device enrollment, connected checkpoints, remote revocation or ARTEX transfer. See the [implementation review](../../docs/architecture.md).
