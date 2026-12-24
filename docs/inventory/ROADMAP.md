@@ -17,7 +17,7 @@ The standalone inventory tracks equipment records locally. The last fully packag
 
 **Verified on Fedora · 2026-12-23** — The full `bash release.sh` run passed 44 Go tests, five offline recovery tests, Chromium checks and the Linux amd64 archive checksum. The browser verified that Cedar retained its OT fields through revocation, restart and restore while Birch used the same ID without OT fields.
 
-**Later work** — Reviewed offline imports, protocol labels, provenance and changes to existing records remain planned. All examples use fictional records and require no connection to equipment.
+**Later work** — Reviewed offline imports, protocol labels and provenance remain planned. All examples use fictional records and require no connection to equipment.
 
 | Field | Examples or intended use |
 | --- | --- |
@@ -35,7 +35,13 @@ A blank field is unspecified. Criticality also supports an explicit unknown valu
 
 ## v0.4.0 · Inventory views
 
-Add filters by class, facility, zone and criticality. Add an optional Purdue model view from owner-declared classifications. Keep unclassified records visible.
+**v0.4.0-rc.1 implemented** — The standard inventory remains the default. Optional views separate records with and without equipment details. Filters cover class, facility, zone, criticality and review date. The summary highlights active critical records and overdue or upcoming reviews.
+
+Registered items support reviewed label and equipment edits. Approval checks the record revision and saves the change and history together. Revoked records remain read-only. The [manual exercise](README.md#edit-a-record-and-try-the-filters) covers cancellation, approval and reminders.
+
+**Verification pending** — Five offline recovery tests, SQLite edit checks and client simulations passed. Run `bash release.sh` for the 47 Go tests, five Python tests, Chromium lifecycle and archive checksum.
+
+**Later work** — An optional Purdue model view from manually declared classifications remains planned.
 
 ## v0.5.0 · Reporting and imports
 
