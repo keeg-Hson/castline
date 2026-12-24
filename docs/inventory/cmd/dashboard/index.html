@@ -25,7 +25,7 @@ h1,h2{font:normal 54px/1.1 Georgia,serif;letter-spacing:-.035em;margin:5px 0 10p
 h2{font-size:32px}
 p{margin:0}
 .eyebrow,th{font:600 11px/1.4 system-ui;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;gap:8px;padding:10px 16px;justify-content:center}
 button:hover{border-color:var(--gold);color:var(--gold)}
 button.primary{background:var(--gold);color:#211c12;border-color:transparent}
@@ -38,7 +38,7 @@ svg{flex-shrink:0}
 .tabs button{background:none;border:1px solid transparent;color:var(--muted);padding:8px 12px}
 .tabs button[aria-pressed=true]{background:#333125;color:var(--gold);border-color:#5d5037}
 .tabs span{font-size:12px;font-variant-numeric:tabular-nums}
-.search,input{background:#141a16;border:1px solid #434d45;border-radius:8px;padding:10px 12px}
+.search,input,select{background:#141a16;border:1px solid #434d45;border-radius:8px;padding:10px 12px}
 .search{color:var(--muted);gap:10px;min-width:265px}
 .search:focus-within{border-color:var(--gold)}
 .search input{background:none;padding:0;outline:none;border:0;font-size:14px;width:100%;color:var(--paper)}
@@ -70,7 +70,17 @@ dialog{border:1px solid #596154;border-radius:14px;background:var(--panel);paddi
 dialog::backdrop{background:#060907bc;backdrop-filter:blur(4px)}
 dialog label,dt{display:block;margin:18px 0 6px;color:var(--muted);font-size:14px}
 dd{margin:0;font-size:18px;white-space:pre-wrap}
-dialog input{width:100%}
+dialog input,dialog select{width:100%;min-width:0}
+#equipment{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+#equipment summary{cursor:pointer;color:var(--gold);font-weight:600}
+#equipment summary small{color:var(--muted);font-weight:400}
+#equipment label{margin-top:12px}
+#equipment label input,#equipment label select{display:block;margin-top:5px;color:var(--paper);font-size:15px}
+.pair,#otPreview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#otPreview dd{font-size:15px}
+#otPreview dt{margin-top:8px}
+#otPreview:empty{display:none}
+@media(max-width:480px){.pair,#otPreview{grid-template-columns:minmax(0,1fr)}}
 .actions{gap:12px;margin-top:26px}
 [hidden]{display:none!important}
 @media(max-width:720px){
@@ -170,8 +180,29 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <div id="fields">
 <label for="number">Two-digit ID (00–99)</label><input id="number" required pattern="[0-9]{2}" maxlength="2" inputmode="numeric">
 <label for="label">Fictional item name</label><input id="label" required maxlength="40" placeholder="e.g. Studio tablet">
+<details id="equipment"><summary>OT details <small>· Optional</small></summary>
+<div class="sub">Fictional equipment only. Leave unspecified fields blank.</div>
+<div class="pair">
+<label>Asset class<select id="otClass" data-field="Class"><option value="">Unspecified</option><option>PLC</option><option>HMI</option><option>RTU</option><option>SCADA server</option><option>Engineering workstation</option><option>Other</option></select></label>
+<label>Criticality<select id="otCriticality" data-field="Criticality"><option value="">Unspecified</option><option>Unknown</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label>
 </div>
-<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="times"></p><p class="sub" id="explain"></p></div>
+<div class="pair">
+<label>Manufacturer<input id="otMaker" data-field="Maker" maxlength="48"></label>
+<label>Model<input id="otModel" data-field="Model" maxlength="48"></label>
+</div>
+<label>Firmware<input id="otFirmware" data-field="Firmware" maxlength="48"></label>
+<div class="pair">
+<label>Facility<input id="otFacility" data-field="Facility" maxlength="48"></label>
+<label>Zone<input id="otZone" data-field="Zone" maxlength="48"></label>
+</div>
+<div class="pair">
+<label>Last service<input id="otServiced" data-field="Serviced" type="date" max="9999-12-31"></label>
+<label>Next review<input id="otNextReview" data-field="NextReview" type="date" max="9999-12-31"></label>
+</div>
+<label>Maintenance note<input id="otNotes" data-field="Notes" maxlength="48"></label>
+</details>
+</div>
+<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
 <p id="warning" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit">Preview</button></div>
 </form>
@@ -214,7 +245,7 @@ function tick(){
   else{
    stopTimers();key='';sessionStorage.removeItem('inventoryKey');
    ready=false;items=[];events=[];selected=null;ticket='';decision='';
-   el('dialog').close();el('form').reset();el('new').disabled=true;
+   el('dialog').close();el('form').reset();showEquipment();el('equipment').open=false;el('new').disabled=true;
    el('account').textContent='Expired';el('initial').textContent='–';
    showHistory();reset();notice('Session expired. Restart the temporary dashboard for new links.',true);
   }
@@ -240,7 +271,7 @@ function signedOut(message){
  stopTimers();
  key='';sessionStorage.removeItem('inventoryKey');sessionStorage.removeItem('inventoryExpiry');
  items=[];events=[];selected=null;decision='';ticket='';ready=false;
- el('dialog').close();el('form').reset();el('signin').reset();
+ el('dialog').close();el('form').reset();showEquipment();el('equipment').open=false;el('signin').reset();
  for(const id of ['item','id','times','explain','owner','notice','warning','account','initial'])el(id).textContent='';
  el('activity').open=false;showHistory();reset();
  document.body.classList.remove('authenticated');el('logout').hidden=true;
@@ -332,22 +363,41 @@ function show(){
  el('warning').textContent='';el('owner').textContent=el('account').textContent;
  if(!el('dialog').open)el('dialog').showModal();
 }
+function equipmentInput(){
+ const ot={};
+ for(const field of el('equipment').querySelectorAll('[data-field]')){
+  if(field.value.trim())ot[field.dataset.field]=field.value.trim();
+ }
+ return ot;
+}
+function showEquipment(ot={}){
+ const panel=el('otPreview');
+ panel.replaceChildren();
+ for(const field of el('equipment').querySelectorAll('[data-field]')){
+  const value=ot[field.dataset.field];
+  if(!value)continue;
+  const group=panel.appendChild(document.createElement('div'));
+  group.appendChild(document.createElement('dt')).textContent=field.parentElement.firstChild.textContent;
+  group.appendChild(document.createElement('dd')).textContent=value;
+ }
+}
 function details(x,mode){
+ showEquipment(x.OT);
  selected=x;
  decision=mode;
  const view=mode==='view', revoke=mode==='revoke';
- el('fields').hidden=true;el('fields').querySelectorAll('input').forEach(i=>i.disabled=true);
+ el('fields').hidden=true;el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=true);
  el('details').hidden=false;
  el('heading').textContent=view?x.status+' item':revoke?'Revoke registration?':'Review record';
  el('item').textContent=x.Label;el('id').textContent=x.ID;
  el('times').textContent=mode==='approve'?'':events.filter(e=>e.ID===x.ID).map(e=>e.Action+' · '+stamp(e)).join('\n');
  el('explain').textContent=view?(x.status==='Revoked'?'Revoked records stay in the account history.':persistent?'Saved locally on this computer.':'Saved in this temporary account.'):
-  revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':persistent?'Approval saves these fields and their history on this computer.':'Approval saves these two fields in this temporary account.';
+  revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':persistent?'Approval saves these fields and their history on this computer.':'Approval saves these fields in this temporary account.';
  el('submit').hidden=view&&x.status==='Revoked';
  el('submit').className=view||revoke?'danger':'primary';
  el('submit').textContent=view?'Revoke…':revoke?'Confirm revocation':'Approve';
  el('cancel').textContent=view?'Close':'Cancel';
- show();requestAnimationFrame(()=>el('cancel').focus());
+ show();el('dialog').scrollTop=0;requestAnimationFrame(()=>el('cancel').focus({preventScroll:true}));
 }
 function lock(value){
  busy=value;
@@ -361,7 +411,7 @@ async function request(Action,extra={}){
  lock(true);if(!retries)notice('');el('warning').textContent='';
  try{
   const res=await fetch('/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
-   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,Ticket:ticket})});
+   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Ticket:ticket})});
   if(key!==sentKey)return;
   if(!res.ok){
    if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
@@ -370,7 +420,7 @@ async function request(Action,extra={}){
     ready=false;items=[];events=[];selected=null;decision='';
     showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
     for(const id of ['item','id','times','explain','owner'])el(id).textContent='';
-    el('form').reset();el('query').value='';render();
+    el('form').reset();showEquipment();el('equipment').open=false;el('query').value='';render();
    }
    throw new Error(await res.text());
   }
@@ -393,12 +443,12 @@ async function request(Action,extra={}){
   events=data.History||[];
   showHistory();
   const revoked=new Set(events.filter(e=>e.Action==='Revoked').map(e=>e.ID));
-  items=saved.map(x=>({...x,saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
+  items=saved.map(x=>({...x,OT:data.OT?.[x.ID],saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
   ticket=data.Ticket||'';
   // A stale search or status tab can hide the outcome of an interrupted write.
   if(recoveredChange)reset();else render();
-  if(Action==='review'){details(data.Preview,'approve');return}
-  if(Action==='review-revoke'){details(data.Preview,'revoke');return}
+  if(Action==='review'){details({...data.Preview,OT:data.DraftOT},'approve');return}
+  if(Action==='review-revoke'){details({...data.Preview,OT:data.OT?.[data.Preview.ID]},'revoke');return}
   if(Action==='revoke'){reset();setFilter('Revoked');notice('Registration revoked. History retained.')}
   el('dialog').close();
   if(Action==='approve'){reset();notice('Record approved and saved.')}
@@ -424,12 +474,12 @@ async function request(Action,extra={}){
 }
 el('new').onclick=()=>{
  decision='';selected=null;el('submit').className='primary';
- el('fields').hidden=false;el('details').hidden=true;el('form').reset();
- el('fields').querySelectorAll('input').forEach(i=>i.disabled=false);
+ el('fields').hidden=false;el('details').hidden=true;el('form').reset();showEquipment();el('equipment').open=false;
+ el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=false);
  el('number').value=Array.from({length:100},(_,n)=>String((n+7)%100).padStart(2,'0')).find(n=>!items.some(x=>x.ID==='demo-'+n))||'';
- el('heading').textContent='New record';el('submit').hidden=false;el('submit').textContent='Preview';el('cancel').textContent='Cancel';show();el('label').focus();
+ el('heading').textContent='New record';el('submit').hidden=false;el('submit').textContent='Preview';el('cancel').textContent='Cancel';show();el('dialog').scrollTop=0;el('label').focus();
 };
-el('form').onsubmit=e=>{e.preventDefault();if(decision==='view'&&selected.status==='Registered')request('review-revoke',selected);else if(ticket)request(decision);else if(!el('fields').hidden)request('review',{ID:'demo-'+el('number').value,Label:el('label').value})};
+el('form').onsubmit=e=>{e.preventDefault();if(decision==='view'&&selected.status==='Registered')request('review-revoke',selected);else if(ticket)request(decision);else if(!el('fields').hidden)request('review',{ID:'demo-'+el('number').value,Label:el('label').value,OT:equipmentInput()})};
 function cancel(){if(busy)return;if(ticket)request('cancel');else el('dialog').close()}
 el('cancel').onclick=cancel;el('dialog').oncancel=e=>{e.preventDefault();cancel()};
 el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>request('list');
