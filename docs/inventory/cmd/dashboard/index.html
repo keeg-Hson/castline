@@ -162,6 +162,21 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 #reportBody dd{font-size:16px}
 #reportBody .eyebrow{margin-bottom:8px}
 @media(max-width:440px){#reportOptions{grid-template-columns:1fr}}
+#files{margin-bottom:16px}
+#files summary{padding:12px 18px;color:var(--gold);cursor:pointer;font-size:14px;font-weight:600}
+#files summary small{margin-left:8px}
+.fileGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px;padding:18px;border-top:1px solid var(--line)}
+.fileGrid p{margin:8px 0 12px}
+.fileGrid .row{flex-wrap:wrap;gap:8px}
+#sourceFile{width:100%;font-size:14px;margin-bottom:10px}
+#schedule{list-style:none;padding:0;margin:0;max-height:180px;overflow:auto}
+#schedule li{font-size:14px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#batch{width:min(620px,94%);max-height:90vh}
+#batchRows{max-height:46vh;overflow:auto;margin-top:12px}
+#batchRows article{padding:12px;border-top:1px solid var(--line);white-space:pre-wrap}
+#batchRows small{display:block;margin-top:4px}
+#fileError{color:#ffc4a7;overflow-wrap:anywhere}
+#files .fileGrid>div{min-width:0}
 </style>
 </head>
 <body>
@@ -210,6 +225,18 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <button id="clearViews">Clear filters</button>
 </div>
 </details>
+<details class="sheet" id="files">
+<summary>Reports &amp; files <small id="fileCount"></small></summary>
+<div class="fileGrid">
+<div><div class="eyebrow">Maintenance</div><p class="sub" id="maintenance"></p><ul id="schedule"></ul></div>
+<div><div class="eyebrow">Export registrations</div>
+<p class="sub">All active items in this account, regardless of filters. Includes full asset and OT details, tags, locations and notes. Keep downloads private.</p>
+<div class="row"><button id="csv">Download CSV</button><button id="json">Download JSON</button></div></div>
+<div><div class="eyebrow">Import new items</div>
+<p class="sub">Choose a fictional Castline export up to 512 KiB. Review before saving. Existing and revoked IDs stay reserved.</p>
+<input id="sourceFile" type="file" accept=".csv,.json" aria-label="Inventory file">
+<button id="reviewFile">Review file</button><p role="alert" id="fileError"></p></div>
+</div></details>
 <section class="sheet" aria-label="Inventory records">
 <table><thead><tr><th>Item</th><th>Record ID</th><th>Status</th><th aria-label="Actions"></th></tr></thead><tbody id="rows"></tbody></table>
 <div id="empty" hidden><p id="emptyText"></p><button id="reset">Show all items</button></div>
@@ -221,6 +248,12 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 </details>
 </main>
 <footer><span id="storage">Fictional items only</span><button id="refresh">↻ Refresh</button></footer>
+<dialog id="batch" aria-labelledby="batchTitle">
+<div class="eyebrow" id="batchAccount"></div><h2 id="batchTitle">Review import</h2>
+<p id="batchNote" class="sub"></p>
+<div id="batchRows" tabindex="0" aria-label="Proposed registrations"></div>
+<div class="actions"><button id="discard">Cancel</button><button id="importAll" class="primary">Approve import</button></div>
+</dialog>
 <dialog id="dialog" aria-labelledby="heading">
 <form id="form">
 <div class="eyebrow" id="owner"></div><h2 id="heading"></h2>
@@ -312,6 +345,7 @@ let events=[],decision='',selected=null,persistent=false;
 let items=[],filter='All',ticket='',ready=false,busy=false;
 let expiryTimer,retryTimer,deadline=0,retries=0,uncertain=false;
 function stopTimers(){
+ clearBatch();el('files').open=false;
  closeReport();
  clearTimeout(expiryTimer);clearTimeout(retryTimer);
  deadline=0;retries=0;uncertain=false;
@@ -438,10 +472,68 @@ function reviewWindow(now){
   return date<today?'late':date===today?'today':date<=end?'soon':'';
  };
 }
+function fileSummary(when){
+ const active=items.filter(x=>x.status==='Registered');
+ el('fileCount').textContent=ready?active.length+' active':'';
+ const reviews=active.filter(x=>when(x)).sort((a,b)=>a.OT.NextReview.localeCompare(b.OT.NextReview));
+ const names={late:'Overdue',today:'Due today',soon:'Next 30 days'};
+ el('schedule').replaceChildren();
+ el('maintenance').textContent=ready?Object.keys(names).map(k=>names[k]+' '+reviews.filter(x=>when(x)===k).length).join(' · '):'';
+ for(const x of reviews){
+  const line=el('schedule').appendChild(document.createElement('li'));
+  line.className=when(x)==='late'?'priority':'';
+  line.textContent=x.OT.NextReview+' · '+x.Label+' ('+x.ID+')';
+ }
+}
+function clearBatch(){
+ if(el('batch').open)el('batch').close();
+ el('sourceFile').value='';el('fileError').textContent='';
+ for(const id of ['batchAccount','batchNote'])el(id).textContent='';
+ el('batchRows').replaceChildren();
+}
+function previewBatch(rows){
+ clearBatch();
+ el('batchAccount').textContent=el('account').textContent;
+ el('batchNote').textContent='New registrations: '+rows.length+'. Approval saves all rows together.';
+ for(const row of rows){
+  const entry=el('batchRows').appendChild(document.createElement('article'));
+  entry.appendChild(document.createElement('strong')).textContent=row.ID+' · '+row.Label;
+  for(const [group,fields] of [['Asset',row.Asset],['OT',row.OT]]){
+   for(const [name,value] of Object.entries(fields)){
+    if(value)entry.appendChild(document.createElement('small')).textContent=group+' · '+name+' — '+value;
+   }
+  }
+ }
+ el('batch').showModal();el('batchRows').scrollTop=0;el('discard').focus();
+}
+function downloadFile(data,format){
+ const blob=new Blob([data.File],{type:format==='csv'?'text/csv;charset=utf-8':'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download='castline-'+data.Name.toLowerCase()+'.'+format;
+ link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+for(const format of ['csv','json'])el(format).onclick=()=>request('export',{Format:format});
+el('reviewFile').onclick=async()=>{
+ const file=el('sourceFile').files[0],session=key;
+ const format=file?.name.split('.').pop().toLowerCase();
+ if(!file||!['csv','json'].includes(format)||file.size>524288){
+  el('fileError').textContent='Choose a CSV or JSON file up to 512 KiB.';return;
+ }
+ let text;
+ try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())}
+ catch{el('fileError').textContent='Cannot read this file as UTF-8.';return}
+ if(ready&&key===session&&file===el('sourceFile').files[0])request('review-import',{Format:format,Data:text});
+};
+el('sourceFile').onchange=()=>el('fileError').textContent='';
+el('importAll').onclick=()=>request('approve-import');
+el('discard').onclick=()=>request('cancel');
+el('batch').oncancel=e=>{e.preventDefault();if(!busy)request('cancel')};
 function render(){
  const q=el('query').value.trim().toLowerCase();
  const scope=el('scope').value,due=el('due').value,kind=el('byKind').value;
  const when=reviewWindow(new Date());
+ fileSummary(when);
  const fields=dimensions.filter(field=>el('by'+field).value);
  const active=fields.length+(kind?1:0)+(scope?1:0)+(due?1:0);
  const visible=items.filter(x=>
@@ -645,6 +737,7 @@ function lock(value){
  busy=value;
  document.querySelectorAll('button').forEach(b=>b.disabled=value);
  el('new').disabled=value||!ready;
+ for(const id of ['csv','json','sourceFile','reviewFile'])el(id).disabled=value||!ready;
 }
 async function request(Action,extra={}){
  if(busy)return;
@@ -652,8 +745,8 @@ async function request(Action,extra={}){
  const sentKey=key;
  lock(true);if(!retries)notice('');el('warning').textContent='';
  try{
-  const res=await fetch('/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
-   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Asset:extra.Asset,Revision:extra.Revision,Ticket:ticket})});
+  const res=await fetch(Action==='review-import'?'/inventory/import':'/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
+   body:JSON.stringify({Action,Format:extra.Format,Data:extra.Data,ID:extra.ID,Label:extra.Label,OT:extra.OT,Asset:extra.Asset,Revision:extra.Revision,Ticket:ticket})});
   if(key!==sentKey)return;
   if(!res.ok){
    if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
@@ -690,6 +783,10 @@ async function request(Action,extra={}){
   ticket=data.Ticket||'';
   // A stale search or status tab can hide the outcome of an interrupted write.
   if(recoveredChange)reset();else render();
+  if(Action==='export'){downloadFile(data,extra.Format);return}
+  if(Action==='review-import'){previewBatch(data.Rows);return}
+  if(el('batch').open)clearBatch();
+  if(Action==='approve-import'){reset();setFilter('Registered');notice('Import approved and saved.');return}
   if(Action==='review-edit'){
    const proposed={...data.Preview,OT:data.DraftOT,Asset:data.DraftAsset};
    const old=items.find(x=>x.ID===proposed.ID);
@@ -729,11 +826,15 @@ async function request(Action,extra={}){
    ready=false;items=[];events=[];updateChoices();showHistory();el('summary').textContent='Disconnected';
    el('account').textContent='Offline';el('initial').textContent='–';
   }
+  if(el('batch').open||offline)clearBatch();
+  if(Action==='review-import'&&ready){
+   ticket='';el('fileError').textContent=message;return;
+  }
   if((Action==='review'||Action==='review-edit')&&ready&&el('dialog').open){el('warning').textContent=message;return}
   ticket='';el('dialog').close();notice(message||'Request failed. Refresh to check the latest records.',true);
   if(!ready){render();if(offline)el('emptyText').textContent='Waiting for the local dashboard.'}
   if(offline&&key){
-   uncertain=uncertain||Action==='approve'||Action==='revoke';
+   uncertain=uncertain||Action==='approve-import'||Action==='approve'||Action==='revoke';
    retryList();
   }
  }finally{lock(false)}
@@ -776,6 +877,7 @@ function cancel(){if(busy)return;if(ticket)request('cancel');else el('dialog').c
 el('cancel').onclick=cancel;el('dialog').oncancel=e=>{e.preventDefault();cancel()};
 el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>request('list');
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
+lock(false);
 if(!savedLogin)request('list');
 else if(!key)signedOut('');
 else request('list');
