@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.2.0-rc.4 (`1fb6bfb`) on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.3.0-rc.1 (`6c8dc83`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -8,14 +8,14 @@ The standalone inventory tracks equipment records locally. The last fully packag
 - **Implemented in rc.2** — Saved accounts use persistent Castline keys with sign-in, sign-out and replacement of old sessions. Temporary mode still prints two links.
 - **Implemented in rc.3** — Optional fixed loopback port, HTTP health check, session countdown and automatic inventory reads after a lost connection.
 - **Implemented in rc.4** — Offline backup and restore to new private directories. Five SQLite recovery tests passed. The browser check now reopens a restored copy and checks both histories with the original keys.
-- **Verified on 2026-12-23** — The full Fedora run passed all 40 Go tests, five offline recovery tests, Chromium checks and the archive checksum. This is the baseline for testing optional offline OT metadata with fictional records.
+- **Verified on 2026-12-23** — The full Fedora run passed all 40 Go tests, five offline recovery tests, Chromium checks and the archive checksum.
 - **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that previous sessions fail while saved account keys continue working.
 
 ## v0.3.0 · Operational technology inventory
 
 **v0.3.0-rc.1 implemented** — New fictional registrations can include ten manually entered equipment fields. The approval preview, saved record and revoked record show the same details. The account database stores the optional fields in a separate table. Older records remain unclassified.
 
-**Verification** — Five snapshot tests passed with equipment data. SQLite checks covered schema upgrade and rollback. Simulated dashboard checks covered preview, approval, revocation and sign-out. Run `bash release.sh` from `docs/inventory` for the 44 Go tests, recovery tests, Chromium and packaging. The full candidate run remains pending.
+**Verified on Fedora · 2026-12-23** — The full `bash release.sh` run passed 44 Go tests, five offline recovery tests, Chromium checks and the Linux amd64 archive checksum. The browser verified that Cedar retained its OT fields through revocation, restart and restore while Birch used the same ID without OT fields.
 
 **Later work** — Reviewed offline imports, protocol labels, provenance and changes to existing records remain planned. All examples use fictional records and require no connection to equipment.
 
