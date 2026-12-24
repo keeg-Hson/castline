@@ -1,8 +1,10 @@
-# Castline Inventory · v0.2.0-rc.4
+# Castline Inventory · v0.3.0-rc.1
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
-[Roadmap and planned OT inventory integration](ROADMAP.md)
+[Roadmap and offline OT inventory](ROADMAP.md)
+
+**Candidate status** — v0.3.0-rc.1 adds optional operational technology (OT) details for new fictional items. The five offline recovery tests passed. The Go suite, Chromium checks and archive verification for this candidate are pending.
 
 ## Choose a storage mode
 
@@ -11,7 +13,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verified on Fedora Linux amd64** — On 2026-12-23, `bash release.sh` passed at commit `1fb6bfb` with Go 1.26.11. Module verification, vet, 40 race-enabled Go tests and five offline recovery tests passed. Chromium confirmed recovery with active filters, account isolation, cleanup, restart and sign-in to the restored copy. The generated rc.4 archive passed its SHA-256 check.
+**Previous verified baseline · v0.2.0-rc.4 on Fedora Linux amd64** — On 2026-12-23, `bash release.sh` passed at commit `1fb6bfb` with Go 1.26.11. Module verification, vet, 40 race-enabled Go tests and five offline recovery tests passed. Chromium confirmed recovery with active filters, account isolation, cleanup, restart and sign-in to the restored copy. The generated rc.4 archive passed its SHA-256 check.
 
 ## Run on Fedora
 
@@ -39,6 +41,22 @@ In temporary mode the terminal prints two private links valid for 15 minutes. Op
 
 The ID stays reserved after revocation. Each account has one active preview. Starting another replaces it.
 
+## Try the OT fields
+
+Use temporary mode for a first look. If you already registered 07, accept the next free ID.
+
+1. In Cedar, select **New record**, enter **Training panel** and expand **OT details**.
+2. Choose **HMI** and **High**. Try **Demo Works** as manufacturer, **Panel 3** as model, **1.2** as firmware, **Training hall** as facility and **Bench A** as zone.
+3. Enter a last service date and a next review date on or after it. Add a short maintenance note. Each text field accepts up to 48 characters.
+4. Choose **Preview** and check the details. Cancel to discard the draft, or approve and open **Registered → View**. Refresh and confirm that the same details appear.
+5. Register an item in Birch with the same ID and no OT details. Check that Birch shows none of Cedar's fields. Revoke the Cedar registration and open **Revoked → View** to confirm that its details and history remain available.
+
+All OT fields are optional. Blank means unspecified. You can explicitly select **Unknown** for criticality. This version supports manual entry at registration only. Existing records stay unclassified. Use fictional data only. The dashboard makes no equipment connections.
+
+### Try an upgrade on a copy
+
+Stop the previous dashboard, then follow the [recovery drill](#back-up-and-restore) with the new checkout. Keep the old backup untouched. Opening the restored copy adds an empty equipment table to each account in the existing SQLite files. Compare labels, states and history before adding anything. Repeat the OT exercise, stop the dashboard and reopen the same restored folder. Confirm the details persist. The existing three-file backup includes the new table.
+
 ## Keep records across restarts
 
 The default command above still uses temporary storage. For saved mode on Fedora, run these commands from the repository root after updating your checkout.
@@ -49,11 +67,11 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.2.0-rc.4 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.3.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
-On the first launch with this version, including an upgrade from rc.1, the terminal shows a Cedar key and a Birch key once. Save each separately in a password manager. Keep the keys out of chat, screenshots and logs. They begin with `ci1_`. Use only the generated Castline keys.
+If the directory has no login.v1, the terminal shows a Cedar key and a Birch key once. A restored v0.2.0-rc.4 folder uses its existing keys. Save each separately in a password manager. Keep the keys out of chat, screenshots and logs. They begin with `ci1_`. Use only the generated Castline keys.
 
 1. Open the current **Dashboard** URL printed by the terminal. The local port can change at restart.
 2. Paste one account key and select **Sign in**. The key selects Cedar or Birch. Use a separate browser window for the other account.
@@ -66,7 +84,7 @@ Use a new directory or an empty private directory outside the repository. The da
 
 ### Back up and restore
 
-Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted rc.4 folder.
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.3.0-rc.1 folder.
 
 For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
 
@@ -122,7 +140,7 @@ If a request fails, refresh to check the current state before repeating it. In s
 
 ## Test and package from source
 
-From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 40 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
+From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 44 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -134,13 +152,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium compares all ten Cedar equipment fields after approval, revocation, restart and restore and checks that Birch has no inherited details. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.2.0-rc.4-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.2.0-rc.4-linux-amd64.tar.gz
-cd castline-inventory-v0.2.0-rc.4-linux-amd64
+sha256sum -c castline-inventory-v0.3.0-rc.1-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.3.0-rc.1-linux-amd64.tar.gz
+cd castline-inventory-v0.3.0-rc.1-linux-amd64
 ./dashboard
 ```
 
