@@ -36,4 +36,6 @@ Open one of the private links printed by this process. Keep the links private. U
 
 ## Project direction
 
+The [security review checklist](docs/SECURITY-REVIEW.md) defines the next scope exercise using fictional evidence. Its twelve criteria remain unverified in software.
+
 The [proposed security management roadmap](docs/ROADMAP.md) starts with authorization and offline evidence review for managed assets. The [inventory roadmap](docs/inventory/ROADMAP.md) tracks the separate, tested deliverable. The verified candidate is a local build, with no claim of a published release or production readiness.
