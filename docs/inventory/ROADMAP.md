@@ -55,6 +55,8 @@ Use the [manual type exercise](README.md#try-software-and-hardware) to check typ
 
 **Verified on Fedora · 2026-12-24** — The full run passed 51 Go tests, five recovery tests, Chromium and the Linux amd64 archive checksum. Chromium verified field selection, clearing on close, no network requests during preview and removal of the preview option after revocation.
 
-## Next · Offline exports and imports
+## v0.7.0 · Offline exports and imports
 
-Add account-scoped exports, reviewed bulk imports, duplicate reporting and maintenance summaries. Test round trips with fictional fixtures and verify that one account cannot read another account's reports.
+**v0.7.0-rc.1 implemented** — Active registrations can be downloaded as CSV or JSON for the signed-in account. The maintenance summary lists upcoming and overdue reviews. The import preview shows proposed fields and rejects duplicate or reserved IDs. Approval writes the complete batch and its history in one transaction.
+
+**Verification pending** — Five offline recovery tests, a SQLite rollback check and simulated dashboard checks passed. Run `bash release.sh` for the 56 Go tests, five recovery tests, Chromium checks and archive verification. The [manual exercise](README.md#test-an-import-with-fictional-items) covers cancellation, duplicates and a cross-account copy using fictional records.
