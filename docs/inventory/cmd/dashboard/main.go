@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.2.0-rc.3"
+const version = "v0.2.0-rc.4"
 
 //go:embed logo.webp.b64
 var logo string
