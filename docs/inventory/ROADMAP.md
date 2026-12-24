@@ -7,9 +7,9 @@ The standalone inventory tracks equipment records locally. The last fully packag
 - **Implemented and tested in Go** — Opt-in saved mode retains separate records, revocations and history for Cedar and Birch. Temporary mode remains the default. The rc.1 build passed all 34 Go tests on Fedora.
 - **Implemented in rc.2** — Saved accounts use persistent Castline keys with sign-in, sign-out and replacement of old sessions. Temporary mode still prints two links.
 - **Implemented in rc.3** — Optional fixed loopback port, HTTP health check, session countdown and automatic inventory reads after a lost connection.
-- **Pending release verification** — Run 40 Go tests and the compiled Chromium checks, then verify the v0.2.0-rc.3 archive.
+- **Implemented in rc.4** — Offline backup and restore to new private directories. Five SQLite recovery tests passed. The browser check now reopens a restored copy and checks both histories with the original keys.
+- **Pending release verification** — Run the complete rc.4 suite on Fedora and verify the archive before adding OT metadata.
 - **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that previous sessions fail while saved account keys continue working.
-- **Planned** — Exercise backup and restore with two fictional accounts before adding OT metadata.
 
 ## v0.3.0 · Operational technology inventory
 
