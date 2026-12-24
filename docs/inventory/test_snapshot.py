@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from pathlib import Path
+import json
 import re
 import sqlite3
 import tempfile
@@ -31,6 +32,8 @@ class SnapshotTest(unittest.TestCase):
                 db.execute(schema("inventory.go", "schema"))
                 db.executescript(schema("history.go", "historySchema"))
                 db.execute("INSERT INTO examples VALUES('demo-07', ?)", (role + " radio",))
+                kind = "Hardware" if role == "Cedar" else "Software"
+                db.execute("INSERT INTO asset_details VALUES(?,?)", ("demo-07", json.dumps({"Kind": kind})))
                 if role == "Cedar":
                     db.execute("INSERT INTO ot_details VALUES(?,?)", ("demo-07", '{"Class":"HMI"}'))
                     db.execute("INSERT INTO activity(id,label,action) SELECT id,label,'Revoked' FROM examples")
@@ -55,6 +58,8 @@ class SnapshotTest(unittest.TestCase):
                 self.assertFalse(original.samefile(path))
         for role, actions in [("cedar", ["Registered", "Revoked"]), ("birch", ["Registered"])]:
             with closing(sqlite3.connect(self.restored / (role + ".sqlite"))) as db:
+                asset = db.execute("SELECT details FROM asset_details WHERE id='demo-07'").fetchone()
+                self.assertEqual(json.loads(asset[0])["Kind"], "Hardware" if role == "cedar" else "Software")
                 details = db.execute("SELECT id,details FROM ot_details").fetchall()
                 expected = [("demo-07", '{"Class":"HMI"}')] if role == "cedar" else []
                 self.assertEqual(details, expected)
