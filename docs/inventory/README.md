@@ -11,7 +11,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.4** — All 40 race-enabled Go tests and five offline recovery tests passed on Fedora for rc.4. Chromium stopped at a stale search filter after a lost approval response. The fix passed client simulations. Chromium and archive verification still need a rerun. For the current source, follow the checkout instructions below.
+**Verified on Fedora Linux amd64** — On 2026-12-23, `bash release.sh` passed at commit `1fb6bfb` with Go 1.26.11. Module verification, vet, 40 race-enabled Go tests and five offline recovery tests passed. Chromium confirmed recovery with active filters, account isolation, cleanup, restart and sign-in to the restored copy. The generated rc.4 archive passed its SHA-256 check.
 
 ## Run on Fedora
 
