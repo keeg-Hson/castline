@@ -1,4 +1,4 @@
-# Castline Inventory · v0.5.0-rc.1
+# Castline Inventory · v0.6.0-rc.1
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -6,7 +6,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Candidate · v0.5.0-rc.1** — Software and Hardware are available alongside General. Five offline recovery tests, direct SQLite checks and client simulations passed. The full Go, Chromium and archive checks are pending.
+**Candidate · v0.6.0-rc.1** — The local report preview lets you choose fields from one registered fictional item. Five recovery tests and simulated client checks passed. The full Go, Chromium and archive checks remain pending.
+
+**Previous verified candidate · v0.5.0-rc.1** — The Fedora Linux amd64 run at `a31b084` passed module verification, vet, 51 Go tests, five recovery tests, Chromium and the archive checksum.
 
 **Previous verified candidate · v0.4.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at `dce40df` with Go 1.26.11. Module verification, vet, 47 race-enabled Go tests, five recovery tests, Chromium and the archive checksum all passed.
 
@@ -46,6 +48,15 @@ In temporary mode the terminal prints two private links valid for 15 minutes. Op
 5. Check that Cedar shows one revoked item and two history events. Birch should show one registered item and one event.
 
 The ID stays reserved after revocation. Each account has one active preview. Starting another replaces it.
+
+## Preview a report locally
+
+1. In temporary mode, register a fictional item. Choose **Registered → View → Preview report**.
+2. The preview starts empty. Select **Asset type** and optionally **OT class** if the item has one. Only selected values should appear in the preview. Account details, history, tags, facility, zone and notes are excluded.
+3. Choose **Clear selection**, then select **Item name**. Close with **Done** or Escape. Reopen the preview and check that nothing remains selected.
+4. Return to the record and revoke it. Open **Revoked → View**. The item and its history remain available, and the preview button is gone.
+
+The preview uses the last record loaded in this tab. Refresh first if another tab has made changes. The preview does not request device information, save selections, send a report, grant permission or add a history event. It closes on local session expiry. Registration and revocation apply only to inventory entries. The standalone demo has no machine enrollment, live monitoring or ARTEX connection.
 
 ## Try Software and Hardware
 
@@ -106,7 +117,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.5.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.6.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
@@ -123,7 +134,7 @@ Use a new directory or an empty private directory outside the repository. The da
 
 ### Back up and restore
 
-Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.5.0-rc.1 folder.
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.6.0-rc.1 folder.
 
 For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
 
@@ -191,13 +202,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises type filters, cancellation and approved zone changes. It checks that Cedar hardware retains its OT fields through revocation, restart and restore while Birch software with the same ID stays separate. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises report selection and clearing, checks for unexpected requests during preview, and covers type filters, cancellation and approved zone changes. It checks that Cedar hardware retains its OT fields through revocation, restart and restore while Birch software with the same ID stays separate. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.5.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.5.0-rc.1-linux-amd64.tar.gz
-cd castline-inventory-v0.5.0-rc.1-linux-amd64
+sha256sum -c castline-inventory-v0.6.0-rc.1-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.6.0-rc.1-linux-amd64.tar.gz
+cd castline-inventory-v0.6.0-rc.1-linux-amd64
 ./dashboard
 ```
 
