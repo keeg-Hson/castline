@@ -103,6 +103,51 @@ def sign_in(page, url, name, key):
     expect(page.locator("#account")).to_have_text(name + " account")
 
 
+def check_report(page, cedar):
+    page.locator("#rows button").click()
+    requests = []
+
+    def track(request):
+        requests.append(request.method)
+
+    page.on("request", track)
+    try:
+        page.locator("#reportButton").click()
+        report = page.locator("#report")
+        values = report.locator("#reportValues dd")
+        expect(values).to_have_count(0)
+        expect(report.locator("input:checked")).to_have_count(0)
+        report.get_by_label("Asset type", exact=True).check()
+        if cedar:
+            report.get_by_label("OT class", exact=True).check()
+            expect(values).to_have_text(["Hardware", "HMI"])
+            expect(report).not_to_contain_text("Training-07")
+            expect(report).not_to_contain_text("Bench A")
+            expect(report).not_to_contain_text("Check display")
+        else:
+            expect(report.get_by_label("OT class", exact=True)).to_have_count(0)
+            report.get_by_label("Version", exact=True).check()
+            expect(values).to_have_text(["Software", "2.1"])
+        expect(report).not_to_contain_text("demo-07")
+        expect(report).not_to_contain_text("radio")
+        page.locator("#reportClear").click()
+        expect(values).to_have_count(0)
+        report.get_by_label("Item name", exact=True).check()
+        expect(values).to_have_text(["Cedar radio" if cedar else "Birch radio"])
+        page.keyboard.press("Escape")
+        expect(report).to_be_hidden()
+        expect(values).to_have_count(0)
+        page.locator("#reportButton").click()
+        expect(report.locator("input:checked")).to_have_count(0)
+        page.locator("#reportClose").click()
+        page.locator("#cancel").click()
+    finally:
+        page.remove_listener("request", track)
+    if requests:
+        raise RuntimeError("Local report preview triggered a network request")
+    expect(page.locator("#eventCount")).to_have_text("1 event")
+
+
 def check_views_and_edit(page):
     page.locator("#views summary").click()
     page.locator("#byKind").select_option("Software")
@@ -182,6 +227,8 @@ def check(browser, links, mode, keys=None):
     birch.reload()
     expect(birch.locator("#eventCount")).to_have_text("0 events")
     register(birch, "Birch radio")
+    check_report(cedar, True)
+    check_report(birch, False)
     birch.locator("#views summary").click()
     birch.locator("#byKind").select_option("Software")
     birch.locator("#scope").select_option("plain")
@@ -219,6 +266,7 @@ def check_history(pages):
         check_equipment(page, name == "Cedar", edited=True)
         if name == "Cedar":
             expect(page.locator("#edit")).to_be_hidden()
+            expect(page.locator("#reportButton")).to_be_hidden()
             expect(page.locator("#rows")).not_to_contain_text("Overdue")
         page.locator("#cancel").click()
         page.locator("#activity summary").click()
