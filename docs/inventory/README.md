@@ -11,7 +11,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.4** — Five offline recovery tests passed. The last confirmed Fedora run covered all 40 Go tests on rc.3. The full rc.4 run remains pending. For the current source, follow the checkout instructions below.
+**Verification status for v0.2.0-rc.4** — All 40 race-enabled Go tests and five offline recovery tests passed on Fedora for rc.4. Chromium stopped at a stale search filter after a lost approval response. The fix passed client simulations. Chromium and archive verification still need a rerun. For the current source, follow the checkout instructions below.
 
 ## Run on Fedora
 
@@ -110,7 +110,7 @@ Only open the URL printed by this launch. If startup reports `address already in
 
 From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8790/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
 
-The header clock uses the session deadline supplied by the server. It changes color in the final two minutes. Refreshing does not renew the session. If a dashboard request times out after eight seconds or loses its connection, the page retries the inventory read after 2, 4, 8 and then 15 seconds between attempts. Approvals, revocations, sign-in and sign-out are never retried automatically. If the outcome of a change is unclear, check the refreshed record and account history before trying again.
+The header clock uses the session deadline supplied by the server. It changes color in the final two minutes. Refreshing does not renew the session. If a dashboard request times out after eight seconds or loses its connection, the page retries the inventory read after 2, 4, 8 and then 15 seconds between attempts. Approvals, revocations, sign-in and sign-out are never retried automatically. After an interrupted approval or revocation, a successful inventory refresh clears the search and selects **All** so the result is visible. A failed read keeps your filters. If the outcome of a change is unclear, check the refreshed record and account history before trying again.
 
 ## Stop, reset and recover
 
