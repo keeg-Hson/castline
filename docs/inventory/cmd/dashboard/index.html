@@ -379,6 +379,7 @@ async function request(Action,extra={}){
   if(!Number.isSafeInteger(data.Expiry))throw new Error('Update the dashboard and reload the page.');
   deadline=data.Expiry;tick();
   if(!key)return;
+  const recoveredChange=uncertain&&Action==='list';
   if(retries)notice(uncertain?'Reconnected. Check the inventory and history before repeating your last change.':'Reconnected. Inventory refreshed.');
   retries=0;uncertain=false;
   if(savedLogin){
@@ -393,7 +394,9 @@ async function request(Action,extra={}){
   showHistory();
   const revoked=new Set(events.filter(e=>e.Action==='Revoked').map(e=>e.ID));
   items=saved.map(x=>({...x,saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
-  ticket=data.Ticket||'';render();
+  ticket=data.Ticket||'';
+  // A stale search or status tab can hide the outcome of an interrupted write.
+  if(recoveredChange)reset();else render();
   if(Action==='review'){details(data.Preview,'approve');return}
   if(Action==='review-revoke'){details(data.Preview,'revoke');return}
   if(Action==='revoke'){reset();setFilter('Revoked');notice('Registration revoked. History retained.')}
