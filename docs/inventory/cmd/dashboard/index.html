@@ -141,6 +141,15 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 .actions{flex-wrap:wrap}
 #changes{white-space:pre-wrap;color:var(--gold);font-size:14px;margin-bottom:12px}
 #changes:empty{display:none}
+#assetFields label{margin-top:12px}
+#assetFields :is(input,select){display:block;margin-top:5px;font-size:15px;color:var(--paper)}
+#assetFields{margin-bottom:18px}
+#assetPreview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#assetPreview:empty{display:none}
+#assetPreview dt{margin-top:8px}
+#assetPreview dd{font-size:15px}
+#assetKind{color:var(--gold)}
+@media(max-width:480px){#assetPreview{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -174,13 +183,14 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <button data-filter="Revoked" aria-pressed="false">Revoked <span></span></button>
 <button data-filter="Samples" aria-pressed="false">Samples <span></span></button>
 </div>
-<label class="search"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 6 6"/></svg><input id="query" type="search" placeholder="Search by name or ID" aria-label="Search by name or ID"></label>
+<label class="search"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 6 6"/></svg><input id="query" type="search" placeholder="Search name, ID or asset fields" aria-label="Search name, ID or asset fields"></label>
 </div>
 <details id="views" class="sheet">
 <summary>Views &amp; filters <small id="stats"></small></summary>
 <div id="choices">
+<label>Asset type<select id="byKind"><option value="">All types</option><option>Software</option><option>Hardware</option><option>General</option></select></label>
 <label>View<select id="scope"><option value="">All items</option><option value="ot">OT only</option><option value="plain">Without OT</option></select></label>
-<label>Asset class<select id="byClass"></select></label>
+<label>OT class<select id="byClass"></select></label>
 <label>Facility<select id="byFacility"></select></label>
 <label>Zone<select id="byZone"></select></label>
 <label>Criticality<select id="byCriticality"></select></label>
@@ -205,6 +215,25 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <div id="fields">
 <label for="number">Two-digit ID (00–99)</label><input id="number" required pattern="[0-9]{2}" maxlength="2" inputmode="numeric">
 <label for="label">Fictional item name</label><input id="label" required maxlength="40" placeholder="e.g. Studio tablet">
+<div id="assetFields">
+<label>Asset type<select id="assetKind" data-asset="Kind"><option value="">General</option><option>Software</option><option>Hardware</option></select></label>
+<div id="softwareFields" hidden>
+<div class="pair">
+<label>Publisher<input data-asset="Publisher" id="assetPublisher" maxlength="48"></label>
+<label>Version<input data-asset="Version" id="assetVersion" maxlength="48"></label>
+<label>License type<select data-asset="License" id="assetLicense"><option value="">Unspecified</option><option>Open source</option><option>Subscription</option><option>Perpetual</option><option>Freeware</option><option>Other</option></select></label>
+<label>Lifecycle<select data-asset="Lifecycle" id="assetLifecycle"><option value="">Unspecified</option><option>Planned</option><option>Active</option><option>Deprecated</option><option>Retired</option></select></label>
+</div>
+</div>
+<div id="hardwareFields" hidden>
+<div class="pair">
+<label>Device type<select data-asset="Device" id="assetDevice"><option value="">Unspecified</option><option>Computer</option><option>Server</option><option>Peripheral</option><option>Network equipment</option><option>Other</option></select></label>
+<label>Manufacturer<input data-asset="Manufacturer" id="assetManufacturer" maxlength="48"></label>
+<label>Hardware model<input data-asset="Model" id="assetModel" maxlength="48"></label>
+<label>Asset tag<input data-asset="Tag" id="assetTag" maxlength="48" placeholder="e.g. Bench-07"></label>
+</div>
+</div>
+</div>
 <details id="equipment"><summary>OT details <small>· Optional</small></summary>
 <div class="sub">Fictional equipment only. Leave unspecified fields blank.</div>
 <div class="pair">
@@ -212,8 +241,8 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <label>Criticality<select id="otCriticality" data-field="Criticality"><option value="">Unspecified</option><option>Unknown</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></label>
 </div>
 <div class="pair">
-<label>Manufacturer<input id="otMaker" data-field="Maker" maxlength="48"></label>
-<label>Model<input id="otModel" data-field="Model" maxlength="48"></label>
+<label>OT manufacturer<input id="otMaker" data-field="Maker" maxlength="48"></label>
+<label>OT model<input id="otModel" data-field="Model" maxlength="48"></label>
 </div>
 <label>Firmware<input id="otFirmware" data-field="Firmware" maxlength="48"></label>
 <div class="pair">
@@ -227,7 +256,7 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <label>Maintenance note<input id="otNotes" data-field="Notes" maxlength="48"></label>
 </details>
 </div>
-<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="changes"></p><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
+<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="changes"></p><dl id="assetPreview"></dl><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
 <p id="warning" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="edit" hidden>Edit</button><button class="primary" id="submit">Preview</button></div>
 </form>
@@ -270,7 +299,7 @@ function tick(){
   else{
    stopTimers();key='';sessionStorage.removeItem('inventoryKey');
    ready=false;items=[];events=[];updateChoices();selected=null;ticket='';decision='';
-   el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;el('new').disabled=true;
+   el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();showAsset();chooseType();el('equipment').open=false;el('new').disabled=true;
    el('account').textContent='Expired';el('initial').textContent='–';
    showHistory();reset();notice('Session expired. Restart the temporary dashboard for new links.',true);
   }
@@ -296,7 +325,7 @@ function signedOut(message){
  stopTimers();
  key='';sessionStorage.removeItem('inventoryKey');sessionStorage.removeItem('inventoryExpiry');
  items=[];events=[];selected=null;decision='';ticket='';ready=false;updateChoices();el('views').open=false;
- el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;el('signin').reset();
+ el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();showAsset();chooseType();el('equipment').open=false;el('signin').reset();
  for(const id of ['item','id','times','explain','owner','notice','warning','account','initial'])el(id).textContent='';
  el('activity').open=false;showHistory();reset();
  document.body.classList.remove('authenticated');el('logout').hidden=true;
@@ -384,22 +413,27 @@ function reviewWindow(now){
 }
 function render(){
  const q=el('query').value.trim().toLowerCase();
- const scope=el('scope').value,due=el('due').value;
+ const scope=el('scope').value,due=el('due').value,kind=el('byKind').value;
  const when=reviewWindow(new Date());
  const fields=dimensions.filter(field=>el('by'+field).value);
- const active=fields.length+(scope?1:0)+(due?1:0);
+ const active=fields.length+(kind?1:0)+(scope?1:0)+(due?1:0);
  const visible=items.filter(x=>
+  (!kind||(x.saved&&(x.Asset?.Kind||'General')===kind))&&
   (!scope||(scope==='ot'?!!x.OT:x.saved&&!x.OT))&&
   (!due||when(x)===due)&&
   fields.every(field=>x.OT?.[field]===el('by'+field).value));
  const counts=[visible.length,...['Registered','Revoked','Samples'].map(status=>visible.filter(x=>x.status===status).length)];
  const matching=visible.filter(x=>(filter==='All'||filter===x.status)&&
-  (x.Label.toLowerCase().includes(q)||x.ID.includes(q)));
+  [x.Label,x.ID,...Object.values(x.Asset||{})].some(v=>v.toLowerCase().includes(q)));
  const equipment=items.filter(x=>x.OT);
  const critical=equipment.filter(x=>x.status==='Registered'&&x.OT.Criticality==='Critical').length;
  const late=equipment.filter(x=>when(x)==='late').length;
  const upcoming=equipment.filter(x=>['today','soon'].includes(when(x))).length;
  const stats=[];
+ for(const type of ['Software','Hardware']){
+  const count=items.filter(x=>x.Asset?.Kind===type).length;
+  if(count)stats.push(count+' '+type.toLowerCase());
+ }
  if(active)stats.push(active===1?'1 active filter':active+' active filters');
  if(equipment.length)stats.push(equipment.length+' with OT',critical+' critical',late+' overdue',upcoming+' due today or within 30 days');
  el('stats').textContent=ready?stats.join(' · '):'';
@@ -415,6 +449,13 @@ function render(){
   const item=row.insertCell();
   item.innerHTML='<div class="item"><i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="'+icons[icon<0?6:icon]+'"/></svg></i><span></span></div>';
   item.querySelector('span').textContent=x.Label;
+  if(x.Asset?.Kind){
+   const a=x.Asset;
+   const text=a.Kind==='Software'?[a.Kind,a.Publisher,a.Version,a.Lifecycle]:[a.Kind,a.Device,a.Model,a.Tag];
+   const line=item.querySelector('span').appendChild(document.createElement('small'));
+   line.className='assetInfo';
+   line.textContent=text.filter(Boolean).join(' · ');
+  }
   if(x.OT){
    const info=document.createElement('small');
    info.className='assetInfo';
@@ -445,7 +486,7 @@ function render(){
  el('count').textContent=ready?matching.length+' of '+items.length+' items · Samples are saved only after approval.':'No records loaded';
 }
 function reset(){
- el('query').value='';el('scope').value='';el('due').value='';
+ el('query').value='';el('scope').value='';el('byKind').value='';el('due').value='';
  for(const field of dimensions)el('by'+field).value='';
  setFilter('All');
 }
@@ -454,6 +495,31 @@ el('clearViews').onclick=reset;
 function show(){
  el('warning').textContent='';el('owner').textContent=el('account').textContent;
  if(!el('dialog').open)el('dialog').showModal();
+}
+function assetFields(){return el('assetFields').querySelectorAll('[data-asset]')}
+function chooseType(){
+ const kind=el('assetKind').value;
+ el('softwareFields').hidden=kind!=='Software';
+ el('hardwareFields').hidden=kind!=='Hardware';
+}
+el('assetKind').onchange=chooseType;
+function assetInput(){
+ const asset={};
+ for(const field of assetFields()){
+  if(!field.closest('[hidden]')&&field.value.trim())asset[field.dataset.asset]=field.value.trim();
+ }
+ return asset;
+}
+function showAsset(asset={}){
+ const panel=el('assetPreview');
+ panel.replaceChildren();
+ for(const field of assetFields()){
+  const value=asset[field.dataset.asset];
+  if(!value)continue;
+  const group=panel.appendChild(document.createElement('div'));
+  group.appendChild(document.createElement('dt')).textContent=field.parentElement.firstChild.textContent;
+  group.appendChild(document.createElement('dd')).textContent=value;
+ }
 }
 function equipmentInput(){
  const ot={};
@@ -474,7 +540,7 @@ function showEquipment(ot={}){
  }
 }
 function details(x,mode){
- showEquipment(x.OT);
+ showAsset(x.Asset);showEquipment(x.OT);
  selected=x;
  decision=mode;
  const view=mode==='view', revoke=mode==='revoke';
@@ -505,7 +571,7 @@ async function request(Action,extra={}){
  lock(true);if(!retries)notice('');el('warning').textContent='';
  try{
   const res=await fetch('/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
-   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Revision:extra.Revision,Ticket:ticket})});
+   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Asset:extra.Asset,Revision:extra.Revision,Ticket:ticket})});
   if(key!==sentKey)return;
   if(!res.ok){
    if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
@@ -514,7 +580,7 @@ async function request(Action,extra={}){
     ready=false;items=[];events=[];updateChoices();selected=null;decision='';
     showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
     for(const id of ['item','id','times','explain','owner'])el(id).textContent='';
-    el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;reset();
+    el('form').reset();el('changes').textContent='';showEquipment();showAsset();chooseType();el('equipment').open=false;reset();
    }
    throw new Error(await res.text());
   }
@@ -537,19 +603,24 @@ async function request(Action,extra={}){
   events=data.History||[];
   showHistory();
   const revoked=new Set(events.filter(e=>e.Action==='Revoked').map(e=>e.ID));
-  items=saved.map(x=>({...x,OT:data.OT?.[x.ID],saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
+  items=saved.map(x=>({...x,OT:data.OT?.[x.ID],Asset:data.Assets?.[x.ID],saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
   updateChoices();
   ticket=data.Ticket||'';
   // A stale search or status tab can hide the outcome of an interrupted write.
   if(recoveredChange)reset();else render();
   if(Action==='review-edit'){
-   const proposed={...data.Preview,OT:data.DraftOT};
+   const proposed={...data.Preview,OT:data.DraftOT,Asset:data.DraftAsset};
    const old=items.find(x=>x.ID===proposed.ID);
    const changes=[];
    function compare(label,before,after){
     if((before||'')!==(after||''))changes.push(label+' · '+(before||'Blank')+' → '+(after||'Cleared'));
    }
    compare('Name',old.Label,proposed.Label);
+   for(const field of assetFields()){
+    const name=field.dataset.asset;
+    const before=old.Asset?.[name],after=proposed.Asset?.[name];
+    compare(field.parentElement.firstChild.textContent,name==='Kind'?before||'General':before,name==='Kind'?after||'General':after);
+   }
    for(const field of el('equipment').querySelectorAll('[data-field]')){
     const name=field.dataset.field;
     compare(field.parentElement.firstChild.textContent,old.OT?.[name],proposed.OT[name]);
@@ -560,8 +631,8 @@ async function request(Action,extra={}){
    el('submit').textContent='Approve changes';
    return;
   }
-  if(Action==='review'){details({...data.Preview,OT:data.DraftOT},'approve');return}
-  if(Action==='review-revoke'){details({...data.Preview,OT:data.OT?.[data.Preview.ID]},'revoke');return}
+  if(Action==='review'){details({...data.Preview,OT:data.DraftOT,Asset:data.DraftAsset},'approve');return}
+  if(Action==='review-revoke'){details({...data.Preview,OT:data.OT?.[data.Preview.ID],Asset:data.Assets?.[data.Preview.ID]},'revoke');return}
   if(Action==='revoke'){reset();setFilter('Revoked');notice('Registration revoked. History retained.')}
   el('dialog').close();
   if(Action==='approve'){reset();notice(el('changes').textContent?'Changes approved and saved.':'Record approved and saved.')}
@@ -592,6 +663,8 @@ el('edit').onclick=()=>{
  selected=x;decision='editing';
  el('number').value=x.ID.slice(-2);el('number').readOnly=true;
  el('label').value=x.Label;
+ for(const field of assetFields())field.value=x.Asset?.[field.dataset.asset]||'';
+ chooseType();
  for(const field of el('equipment').querySelectorAll('[data-field]'))field.value=x.OT?.[field.dataset.field]||'';
  el('equipment').open=!!x.OT;
  el('heading').textContent='Edit record';
@@ -600,7 +673,7 @@ el('edit').onclick=()=>{
 el('new').onclick=()=>{
  el('number').readOnly=false;el('edit').hidden=true;
  decision='';selected=null;el('submit').className='primary';
- el('fields').hidden=false;el('details').hidden=true;el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;
+ el('fields').hidden=false;el('details').hidden=true;el('form').reset();el('changes').textContent='';showEquipment();showAsset();chooseType();el('equipment').open=false;
  el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=false);
  el('number').value=Array.from({length:100},(_,n)=>String((n+7)%100).padStart(2,'0')).find(n=>!items.some(x=>x.ID==='demo-'+n))||'';
  el('heading').textContent='New record';el('submit').hidden=false;el('submit').textContent='Preview';el('cancel').textContent='Cancel';show();el('dialog').scrollTop=0;el('label').focus();
@@ -612,7 +685,7 @@ el('form').onsubmit=e=>{
  else if(!el('fields').hidden){
   const edit=decision==='editing';
   request(edit?'review-edit':'review',{
-   ID:edit?selected.ID:'demo-'+el('number').value,Label:el('label').value,OT:equipmentInput(),
+   ID:edit?selected.ID:'demo-'+el('number').value,Label:el('label').value,OT:equipmentInput(),Asset:assetInput(),
    Revision:edit?events.find(event=>event.ID===selected.ID)?.Seq:undefined
   });
  }
