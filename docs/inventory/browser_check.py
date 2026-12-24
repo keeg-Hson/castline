@@ -39,6 +39,8 @@ def register(page, name, interrupt=False):
         page.locator("#submit").click()
         expect(page.locator("#notice")).to_contain_text("Retrying")
         expect(page.locator("#notice")).to_contain_text("Reconnected", timeout=10000)
+        expect(page.locator("#query")).to_have_value("")
+        expect(page.locator('[data-filter="All"]')).to_have_attribute("aria-pressed", "true")
         page.unroute("**/inventory", drop_reply)
         if actions != ["approve", "list"]:
             raise RuntimeError("Unexpected recovery requests")
@@ -90,6 +92,9 @@ def check(browser, links, mode, keys=None):
     cedar.locator("#cancel").click()
     expect(cedar.locator("#notice")).to_contain_text("Nothing was saved")
     expect(cedar.locator("#eventCount")).to_have_text("0 events")
+    # Leave both filters active to exercise recovery after a lost approval.
+    expect(cedar.locator("#query")).to_have_value("Studio tablet")
+    cedar.locator('[data-filter="Samples"]').click()
     register(cedar, "Cedar radio", interrupt=True)
     birch.reload()
     expect(birch.locator("#eventCount")).to_have_text("0 events")
