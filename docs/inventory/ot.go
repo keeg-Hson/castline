@@ -53,36 +53,6 @@ func (o OT) valid() bool {
 	return o.Serviced == "" || o.NextReview == "" || o.NextReview >= o.Serviced
 }
 
-func (i *Inventory) addWithOT(r Record, o OT) error {
-	if o == (OT{}) {
-		return i.Add(r)
-	}
-	data, err := json.Marshal(o)
-	if err != nil {
-		return err
-	}
-	tx, err := i.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	result, err := tx.Exec("INSERT INTO examples(id,label) VALUES(?,?) ON CONFLICT(id) DO NOTHING", r.ID, r.Label)
-	if err != nil {
-		return err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrDuplicate
-	}
-	if _, err := tx.Exec("INSERT INTO ot_details(id,details) VALUES(?,?)", r.ID, string(data)); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
 // Equipment returns a detached map for this account, including revoked items.
 func (s *Session) Equipment() (map[string]OT, error) {
 	out := make(map[string]OT)
