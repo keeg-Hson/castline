@@ -2,7 +2,7 @@
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
-[Roadmap and offline OT inventory](ROADMAP.md)
+[Inventory milestones](ROADMAP.md) · [Project roadmap](https://github.com/keeg-Hson/castline/blob/main/docs/ROADMAP.md) · [Build history](https://github.com/keeg-Hson/castline/blob/main/docs/BUILD.md)
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
