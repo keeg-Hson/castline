@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.3.0-rc.1"
+const version = "v0.4.0-rc.1"
 
 //go:embed logo.webp.b64
 var logo string
@@ -42,11 +42,12 @@ type workspace struct {
 }
 
 type input struct {
-	OT     inventory.OT
-	Action string
-	ID     string
-	Label  string
-	Ticket string
+	Revision int64
+	OT       inventory.OT
+	Action   string
+	ID       string
+	Label    string
+	Ticket   string
 }
 
 type result struct {
@@ -92,11 +93,18 @@ func (p *workspace) handle(in input) (result, error) {
 		p.revoke, p.ticket = in.ID, hex.EncodeToString(key[:])
 		out.Preview = &inventory.Record{ID: in.ID, Label: label}
 		out.Ticket = p.ticket
-	case "review":
+	case "review", "review-edit":
 		if len(in.Label) > 160 || strings.ContainsAny(in.Label, "\r\n\t") {
 			return out, inventory.ErrInvalidRecord
 		}
-		draft, err := s.ReviewOT(inventory.Record{ID: in.ID, Label: strings.TrimSpace(in.Label)}, in.OT)
+		record := inventory.Record{ID: in.ID, Label: strings.TrimSpace(in.Label)}
+		var draft inventory.Registration
+		var err error
+		if in.Action == "review-edit" {
+			draft, err = s.ReviewEdit(record, in.OT, in.Revision)
+		} else {
+			draft, err = s.ReviewOT(record, in.OT)
+		}
 		if err != nil {
 			return out, err
 		}
@@ -256,6 +264,10 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			http.Error(w, "That ID is already in use. Choose another ID.", 409)
 		case errors.Is(err, errStale):
 			http.Error(w, "Preview expired. Review the item again.", 409)
+		case errors.Is(err, inventory.ErrStaleEdit):
+			http.Error(w, inventory.ErrStaleEdit.Error(), 409)
+		case errors.Is(err, inventory.ErrUnchanged):
+			http.Error(w, inventory.ErrUnchanged.Error(), 400)
 		case errors.Is(err, inventory.ErrOT):
 			http.Error(w, inventory.ErrOT.Error(), 400)
 		case errors.Is(err, inventory.ErrInvalidRecord):
