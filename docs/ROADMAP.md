@@ -10,7 +10,9 @@ The original brief described a single-use invitation, a named and revocable devi
 
 The verified deliverable is the separate local inventory at `f12e0a7` (v0.7.0-rc.1). It manages fictional records. A saved record represents a statement entered by a user. It cannot establish that a device exists, is online, or is compliant.
 
-## Proposed supporting work · awaiting a scope decision
+## Authorized review requirements
+
+The [review brief and twelve acceptance cases](SECURITY-REVIEW.md) define the first exercise. The inventory feature set is frozen at v0.7.0-rc.1. The criteria are documented and remain unverified in software.
 
 Help asset owners identify and resolve security issues on systems they are authorized to manage. Start with a human review of fictional evidence. Keep the inventory stable while the scope, audience and data handling are decided. These review exercises would support a security team. Completing them would still leave the original device and ARTEX workflow unimplemented. They have no release dates.
 
@@ -23,7 +25,7 @@ Help asset owners identify and resolve security issues on systems they are autho
 
 ### First review exercise
 
-Use a fictional software record whose publisher support date is unknown. The reviewer should be able to explain what is known, where the claim came from, who can see it and why the result is unknown. Then consider a second review after permission expires. No further processing should be assumed. This exercise defines requirements only.
+Use the [worked example](SECURITY-REVIEW.md#worked-example) to distinguish missing support evidence from expired permission. Compare the result with the [current build assessment](SECURITY-REVIEW.md#assessment-of-the-current-build) before drawing a conclusion about readiness.
 
 ## Decisions still open
 
