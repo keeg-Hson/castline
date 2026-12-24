@@ -43,6 +43,12 @@ Registered items support reviewed label and equipment edits. Approval checks the
 
 **Later work** — An optional Purdue model view from manually declared classifications remains planned.
 
-## v0.5.0 · Reporting and imports
+## v0.5.0 · Software and hardware
+
+**v0.5.0-rc.1 implemented** — Software records support publisher, version, license type and lifecycle. Hardware records support device type, manufacturer, model and asset tag. General remains the default for earlier items. OT details can accompany all three types. The type filter combines with status, search and OT filters.
+
+Use the [manual type exercise](README.md#try-software-and-hardware) to check type changes and cancellation. The five offline recovery tests passed, along with SQLite and simulated client checks. Run `bash release.sh` to verify 51 Go tests, five recovery tests, Chromium and the archive.
+
+## Next · Reporting and imports
 
 Add account-scoped exports, reviewed bulk imports, duplicate reporting and maintenance summaries. Test round trips with fictional fixtures and verify that one account cannot read another account's reports.
