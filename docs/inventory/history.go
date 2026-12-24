@@ -20,6 +20,13 @@ type Event struct {
 // These triggers keep a record and its history in the same transaction.
 // Account files are separate, so no credential or session ID is logged.
 const historySchema = `
+CREATE TABLE IF NOT EXISTS ot_details (
+    id TEXT PRIMARY KEY NOT NULL REFERENCES examples(id),
+    details TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS remove_ot AFTER DELETE ON examples BEGIN
+    DELETE FROM ot_details WHERE id=OLD.id;
+END;
 CREATE TABLE IF NOT EXISTS activity (
     seq INTEGER PRIMARY KEY,
     id TEXT NOT NULL,
