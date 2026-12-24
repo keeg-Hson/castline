@@ -14,6 +14,13 @@ from playwright.sync_api import expect, sync_playwright
 from snapshot import copy_inventory
 
 
+ASSETS = {
+    "Cedar": {"Kind": "Hardware", "Device": "Peripheral", "Manufacturer": "Demo Works",
+              "Model": "Panel 3", "Tag": "Training-07"},
+    "Birch": {"Kind": "Software", "Publisher": "Example Studio", "Version": "2.1",
+              "License": "Open source", "Lifecycle": "Active"},
+}
+
 EQUIPMENT = {
     "Class": "HMI", "Criticality": "High", "Maker": "Demo Works",
     "Model": "Panel 3", "Firmware": "1.2", "Facility": "Training hall",
@@ -37,6 +44,13 @@ def register(page, name, interrupt=False):
     page.locator("#new").click()
     page.locator("#number").fill("07")
     page.locator("#label").fill(name)
+    asset = ASSETS[name.split()[0]]
+    for field, value in asset.items():
+        control = page.locator("#asset" + field)
+        if field in ("Kind", "Device", "License", "Lifecycle"):
+            control.select_option(label=value)
+        else:
+            control.fill(value)
     if name == "Cedar radio":
         page.locator("#equipment summary").click()
         for field, value in EQUIPMENT.items():
@@ -49,6 +63,7 @@ def register(page, name, interrupt=False):
     expect(page.locator("#heading")).to_have_text("Review record")
     expect(page.locator("#item")).to_have_text(name)
     check_equipment(page, name == "Cedar radio")
+    expect(page.locator("#assetPreview dd")).to_have_text(list(asset.values()))
     if interrupt:
         # Deliver one approval, then simulate the browser losing the reply.
         actions = []
@@ -90,6 +105,11 @@ def sign_in(page, url, name, key):
 
 def check_views_and_edit(page):
     page.locator("#views summary").click()
+    page.locator("#byKind").select_option("Software")
+    expect(page.locator("#rows tr")).to_have_count(0)
+    page.locator("#byKind").select_option("Hardware")
+    page.locator("#query").fill("training-07")
+    expect(page.locator("#rows tr")).to_have_count(1)
     page.locator("#scope").select_option("ot")
     for field in ("Class", "Facility", "Zone", "Criticality"):
         page.locator("#by" + field).select_option(EQUIPMENT[field])
@@ -109,6 +129,8 @@ def check_views_and_edit(page):
         page.locator("#rows button").click()
         page.locator("#edit").click()
         expect(page.locator("#number")).not_to_be_editable()
+        expect(page.locator("#assetKind")).to_have_value("Hardware")
+        expect(page.locator("#assetTag")).to_have_value("Training-07")
         expect(page.locator("#otZone")).to_have_value("Bench A")
         page.locator("#otZone").fill("Bench B")
         page.locator("#submit").click()
@@ -160,6 +182,14 @@ def check(browser, links, mode, keys=None):
     birch.reload()
     expect(birch.locator("#eventCount")).to_have_text("0 events")
     register(birch, "Birch radio")
+    birch.locator("#views summary").click()
+    birch.locator("#byKind").select_option("Software")
+    birch.locator("#scope").select_option("plain")
+    birch.locator("#query").fill("example studio")
+    expect(birch.locator("#rows tr")).to_have_count(1)
+    if birch.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        raise RuntimeError("Horizontal overflow in mobile asset filters")
+    birch.locator("#clearViews").click()
     check_views_and_edit(cedar)
 
     cedar.locator("#rows button").click()
@@ -185,6 +215,7 @@ def check_history(pages):
         expect(page.locator("#rows code")).to_have_text("demo-07")
         expect(page.locator("#rows .status")).to_have_text(status)
         page.locator("#rows button").click()
+        expect(page.locator("#assetPreview dd")).to_have_text(list(ASSETS[name].values()))
         check_equipment(page, name == "Cedar", edited=True)
         if name == "Cedar":
             expect(page.locator("#edit")).to_be_hidden()
