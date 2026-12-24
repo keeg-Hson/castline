@@ -13,7 +13,11 @@ The standalone inventory tracks equipment records locally. The last fully packag
 
 ## v0.3.0 · Operational technology inventory
 
-Integrate operational technology (OT) into the existing inventory. Start with owner-entered metadata and reviewed offline asset lists. Keep the same registration, account separation, revocation and history rules. No live equipment connections are required.
+**v0.3.0-rc.1 implemented** — New fictional registrations can include ten manually entered equipment fields. The approval preview, saved record and revoked record show the same details. The account database stores the optional fields in a separate table. Older records remain unclassified.
+
+**Verification** — Five snapshot tests passed with equipment data. SQLite checks covered schema upgrade and rollback. Simulated dashboard checks covered preview, approval, revocation and sign-out. Run `bash release.sh` from `docs/inventory` for the 44 Go tests, recovery tests, Chromium and packaging. The full candidate run remains pending.
+
+**Later work** — Reviewed offline imports, protocol labels, provenance and changes to existing records remain planned. All examples use fictional records and require no connection to equipment.
 
 | Field | Examples or intended use |
 | --- | --- |
@@ -25,9 +29,9 @@ Integrate operational technology (OT) into the existing inventory. Start with ow
 | Maintenance | Last service, next review and change notes |
 | Provenance | Manual entry or import reference, review date |
 
-Use optional metadata linked to an existing record. Preserve older records without assigning an OT class automatically. Distinguish unknown values from confirmed absence. Keep credentials and access links out of inventory fields and exports.
+A blank field is unspecified. Criticality also supports an explicit unknown value. Keep credentials and access links out of inventory fields and exports.
 
-**Acceptance check** — Upgrade a copy of a fictional inventory, add a sample OT record, and verify that existing labels, history and account boundaries survive. Reject invalid classifications. Require approval before committing an import. A cancelled import must leave no changes.
+**Acceptance check** — Upgrade a copy of a fictional inventory, add a sample OT record, and verify that existing labels, history and account boundaries survive. Reject invalid classifications. For future imports, require approval before saving. A cancelled import must leave no changes.
 
 ## v0.4.0 · Inventory views
 
