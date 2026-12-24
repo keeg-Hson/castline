@@ -6,7 +6,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Candidate · v0.6.0-rc.1** — The local report preview lets you choose fields from one registered fictional item. Five recovery tests and simulated client checks passed. The full Go, Chromium and archive checks remain pending.
+**Verified candidate · v0.6.0-rc.1** — On 2026-12-24, `bash release.sh` passed on Fedora Linux amd64 at `f49f9c3` with Go 1.26.11. Module verification, vet, 51 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
 **Previous verified candidate · v0.5.0-rc.1** — The Fedora Linux amd64 run at `a31b084` passed module verification, vet, 51 Go tests, five recovery tests, Chromium and the archive checksum.
 
