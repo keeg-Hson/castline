@@ -4,7 +4,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 [Roadmap and offline OT inventory](ROADMAP.md)
 
-**Candidate status** — v0.3.0-rc.1 adds optional operational technology (OT) details for new fictional items. The five offline recovery tests passed. The Go suite, Chromium checks and archive verification for this candidate are pending.
+**Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
+
+**Verified candidate · v0.3.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at commit `6c8dc83` with Go 1.26.11. Module verification, vet, 44 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
 ## Choose a storage mode
 
