@@ -1,5 +1,7 @@
 # Castline Inventory roadmap
 
+[Project roadmap](https://github.com/keeg-Hson/castline/blob/main/docs/ROADMAP.md) · [Verification history](https://github.com/keeg-Hson/castline/blob/main/docs/BUILD.md)
+
 The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.7.0-rc.1 (`f12e0a7`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
@@ -17,7 +19,7 @@ The standalone inventory tracks equipment records locally. The last fully packag
 
 **Verified on Fedora · 2026-12-23** — The full `bash release.sh` run passed 44 Go tests, five offline recovery tests, Chromium checks and the Linux amd64 archive checksum. The browser verified that Cedar retained its OT fields through revocation, restart and restore while Birch used the same ID without OT fields.
 
-**Later work** — Reviewed offline imports, protocol labels and provenance remain planned. All examples use fictional records and require no connection to equipment.
+**Later work** — Reviewed offline imports were verified in v0.7.0-rc.1. Protocol labels and provenance remain proposals. All examples use fictional records and require no connection to equipment.
 
 | Field | Examples or intended use |
 | --- | --- |
@@ -31,7 +33,7 @@ The standalone inventory tracks equipment records locally. The last fully packag
 
 A blank field is unspecified. Criticality also supports an explicit unknown value. Keep credentials and access links out of inventory fields and exports.
 
-**Acceptance check** — Upgrade a copy of a fictional inventory, add a sample OT record, and verify that existing labels, history and account boundaries survive. Reject invalid classifications. For future imports, require approval before saving. A cancelled import must leave no changes.
+**Acceptance check** — Upgrade a copy of a fictional inventory, add a sample OT record, and verify that existing labels, history and account boundaries survive. Reject invalid classifications. Imports require approval before saving. A cancelled import must leave no changes.
 
 ## v0.4.0 · Inventory views
 
