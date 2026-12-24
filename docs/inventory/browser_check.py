@@ -1,5 +1,7 @@
 """Check temporary cleanup and saved inventories across dashboard restarts."""
 
+import csv
+import json
 import os
 from contextlib import contextmanager
 import re
@@ -320,6 +322,55 @@ def running(binary, folder, *args, keys=None):
         raise RuntimeError("Dashboard shutdown or cleanup failed")
 
 
+def check_files(pages, folder):
+    cedar, birch = pages["Cedar"], pages["Birch"]
+    for page in (cedar, birch):
+        page.locator("#files summary").click()
+
+    def download(page, fmt):
+        with page.expect_download() as pending:
+            page.locator("#" + fmt).click()
+        target = folder / pending.value.suggested_filename
+        pending.value.save_as(target)
+        return target
+
+    def preview(page, path):
+        page.locator("#sourceFile").set_input_files(path)
+        page.locator("#reviewFile").click()
+
+    if json.loads(download(cedar, "json").read_text()) != []:
+        raise RuntimeError("Revoked record exported")
+    exported = download(birch, "csv")
+    with exported.open(newline="") as src:
+        rows = list(csv.DictReader(src))
+    if len(rows) != 1 or rows[0]["Kind"] != "Software" or rows[0]["Label"] != "Birch radio":
+        raise RuntimeError("Unexpected CSV account data")
+    preview(cedar, exported)
+    expect(cedar.locator("#fileError")).to_contain_text("demo-07")
+    sample = folder / "sample.json"
+    sample.write_text(json.dumps([
+        {"ID": "demo-08", "Label": "Test panel", "Asset": {"Kind": "Hardware"},
+         "OT": {"Class": "HMI", "NextReview": "2003-01-01"}},
+        {"ID": "demo-09", "Label": "Training kit"},
+    ]))
+    for cancel in (True, False):
+        preview(cedar, sample)
+        expect(cedar.locator("#batchRows article")).to_have_count(2)
+        expect(cedar.locator("#batchRows")).to_contain_text("Hardware")
+        cedar.locator("#discard" if cancel else "#importAll").click()
+        expect(cedar.locator("#batch")).to_be_hidden()
+        expect(cedar.locator("#eventCount")).to_have_text("3 events" if cancel else "5 events")
+    expect(cedar.locator("#schedule li")).to_have_count(1)
+    expect(cedar.locator("#schedule")).to_contain_text("Test panel")
+    preview(birch, download(cedar, "csv"))
+    expect(birch.locator("#batchRows article")).to_have_count(2)
+    birch.locator("#importAll").click()
+    expect(birch.locator("#notice")).to_contain_text("Import approved")
+    restored = json.loads(download(birch, "json").read_text())
+    if [row["ID"] for row in restored] != ["demo-07", "demo-08", "demo-09"] or restored[1]["OT"]["Class"] != "HMI":
+        raise RuntimeError("Imported records failed round trip")
+
+
 def main(binary):
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -366,9 +417,10 @@ def main(binary):
                     expect(page.locator("#mode")).to_have_text("Saved locally")
                     pages[name] = page
                 check_history(pages)
+                check_files(pages, root)
         finally:
             browser.close()
-        print("Browser lifecycle, isolation, cleanup, restart and restore checks passed.")
+        print("Browser lifecycle, isolation, cleanup, restart, restore and file checks passed.")
 
 
 if __name__ == "__main__":
