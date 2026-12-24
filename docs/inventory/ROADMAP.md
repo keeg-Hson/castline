@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.5.0-rc.1 (`a31b084`) on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.6.0-rc.1 (`f49f9c3`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -53,7 +53,7 @@ Use the [manual type exercise](README.md#try-software-and-hardware) to check typ
 
 **v0.6.0-rc.1 implemented** — A registered record offers a [field-by-field preview](README.md#preview-a-report-locally). It starts empty, clears on close and is unavailable for revoked records after refresh. It works entirely on the displayed fictional inventory. It provides no device enrollment, telemetry or external transfer.
 
-**Verification pending** — Five recovery tests and simulated client checks passed. Run `bash release.sh` to verify Go, Chromium and packaging.
+**Verified on Fedora · 2026-12-24** — The full run passed 51 Go tests, five recovery tests, Chromium and the Linux amd64 archive checksum. Chromium verified field selection, clearing on close, no network requests during preview and removal of the preview option after revocation.
 
 ## Next · Offline exports and imports
 
