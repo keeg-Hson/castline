@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.3.0-rc.1 (`6c8dc83`) on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.4.0-rc.1 (`dce40df`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -39,7 +39,7 @@ A blank field is unspecified. Criticality also supports an explicit unknown valu
 
 Registered items support reviewed label and equipment edits. Approval checks the record revision and saves the change and history together. Revoked records remain read-only. The [manual exercise](README.md#edit-a-record-and-try-the-filters) covers cancellation, approval and reminders.
 
-**Verification pending** — Five offline recovery tests, SQLite edit checks and client simulations passed. Run `bash release.sh` for the 47 Go tests, five Python tests, Chromium lifecycle and archive checksum.
+**Verified on Fedora · 2026-12-23** — The full release check passed 47 Go tests, five Python recovery tests, Chromium lifecycle checks and the Linux amd64 archive checksum. The browser exercised combined filters, edit cancellation, approval and the restored account histories.
 
 **Later work** — An optional Purdue model view from manually declared classifications remains planned.
 
