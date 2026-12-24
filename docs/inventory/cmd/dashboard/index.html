@@ -150,6 +150,18 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 #assetPreview dd{font-size:15px}
 #assetKind{color:var(--gold)}
 @media(max-width:480px){#assetPreview{grid-template-columns:minmax(0,1fr)}}
+#report{width:min(540px,92%);max-height:88vh}
+#reportButton{color:var(--gold);width:100%;margin-top:16px}
+#reportOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+#reportOptions label{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#reportOptions label:has(:checked){color:var(--gold);border-color:#8e754d;background:#342f23}
+#reportOptions input{width:16px;height:16px;margin:0;accent-color:var(--gold);flex:none}
+#reportBody{background:#121714;border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+#reportBody dl{margin:0}
+#reportBody dt{margin:8px 0 2px}
+#reportBody dd{font-size:16px}
+#reportBody .eyebrow{margin-bottom:8px}
+@media(max-width:440px){#reportOptions{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -256,10 +268,24 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <label>Maintenance note<input id="otNotes" data-field="Notes" maxlength="48"></label>
 </details>
 </div>
-<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="changes"></p><dl id="assetPreview"></dl><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
+<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="changes"></p><dl id="assetPreview"></dl><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p>
+<button id="reportButton" type="button" hidden>Preview report</button></div>
 <p id="warning" role="alert"></p>
 <div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="edit" hidden>Edit</button><button class="primary" id="submit">Preview</button></div>
 </form>
+</dialog>
+<dialog id="report" aria-labelledby="reportTitle" aria-describedby="reportHelp">
+<div class="eyebrow">Local preview only</div>
+<h2 id="reportTitle">Report preview</h2>
+<p class="sub" id="reportHelp">Choose details from the last loaded record. Nothing is sent or saved. This does not grant device access.</p>
+<div id="reportOptions" role="group" aria-label="Include in preview"></div>
+<section id="reportBody" aria-live="polite">
+<div class="eyebrow" id="reportCount"></div>
+<p class="sub" id="reportEmpty">Select a field to see its value here.</p>
+<dl id="reportValues"></dl>
+</section>
+<p class="sub">Account details, history, tag, location and notes always stay out of this report.</p>
+<div class="actions"><button id="reportClear" type="button">Clear selection</button><button id="reportClose" type="button" class="primary">Done</button></div>
 </dialog>
 <script>
 'use strict';
@@ -286,6 +312,7 @@ let events=[],decision='',selected=null,persistent=false;
 let items=[],filter='All',ticket='',ready=false,busy=false;
 let expiryTimer,retryTimer,deadline=0,retries=0,uncertain=false;
 function stopTimers(){
+ closeReport();
  clearTimeout(expiryTimer);clearTimeout(retryTimer);
  deadline=0;retries=0;uncertain=false;
  el('clock').hidden=true;
@@ -539,7 +566,61 @@ function showEquipment(ot={}){
   group.appendChild(document.createElement('dd')).textContent=value;
  }
 }
+// Only manually entered fields on this allowlist can appear in a preview.
+function reportFields(x){
+ const a=x.Asset||{},ot=x.OT||{};
+ return [
+  ['Item name',x.Label],['Record ID',x.ID],['Asset type',a.Kind||'General'],
+  ['Status',x.status],['Publisher',a.Publisher],['Version',a.Version],
+  ['License type',a.License],['Lifecycle',a.Lifecycle],['Device type',a.Device],
+  ['Manufacturer',a.Manufacturer],['Hardware model',a.Model],
+  ['OT class',ot.Class],['Criticality',ot.Criticality],['Next review',ot.NextReview]
+ ].filter(([,value])=>value);
+}
+function closeReport(){
+ if(el('report').open)el('report').close();
+ el('reportOptions').replaceChildren();
+ el('reportValues').replaceChildren();
+ el('reportCount').textContent='';
+ el('reportEmpty').hidden=false;
+}
+function renderReport(){
+ const values=el('reportValues');
+ values.replaceChildren();
+ let count=0;
+ const fields=reportFields(selected);
+ fields.forEach(([name,value],index)=>{
+  if(!el('reportOptions').children[index].querySelector('input').checked)return;
+  values.appendChild(document.createElement('dt')).textContent=name;
+  values.appendChild(document.createElement('dd')).textContent=value;
+  count++;
+ });
+ el('reportEmpty').hidden=count>0;
+ el('reportCount').textContent=count+' of '+fields.length+' fields included';
+}
+el('reportButton').onclick=()=>{
+ if(busy||!ready||decision!=='view'||selected?.status!=='Registered'||Date.now()>=deadline)return;
+ closeReport();
+ for(const [name] of reportFields(selected)){
+  const label=el('reportOptions').appendChild(document.createElement('label'));
+  const box=label.appendChild(document.createElement('input'));
+  box.type='checkbox';
+  box.autocomplete='off';
+  label.appendChild(document.createElement('span')).textContent=name;
+ }
+ renderReport();
+ el('report').showModal();
+ el('report').scrollTop=0;
+};
+el('reportOptions').onchange=renderReport;
+el('reportClear').onclick=()=>{
+ for(const box of el('reportOptions').querySelectorAll('input'))box.checked=false;
+ renderReport();
+};
+el('reportClose').onclick=closeReport;
+el('report').oncancel=e=>{e.preventDefault();closeReport()};
 function details(x,mode){
+ closeReport();
  showAsset(x.Asset);showEquipment(x.OT);
  selected=x;
  decision=mode;
@@ -547,11 +628,12 @@ function details(x,mode){
  el('fields').hidden=true;el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=true);
  el('details').hidden=false;
  el('edit').hidden=!view||x.status!=='Registered';
+ el('reportButton').hidden=el('edit').hidden;
  el('changes').textContent='';
  el('heading').textContent=view?x.status+' item':revoke?'Revoke registration?':'Review record';
  el('item').textContent=x.Label;el('id').textContent=x.ID;
  el('times').textContent=mode==='approve'?'':events.filter(e=>e.ID===x.ID).map(e=>e.Action+' · '+stamp(e)).join('\n');
- el('explain').textContent=view?(x.status==='Revoked'?'Revoked records stay in the account history.':persistent?'Saved locally on this computer.':'Saved in this temporary account.'):
+ el('explain').textContent=view?(x.status==='Revoked'?'Report preview is unavailable after revocation. The record stays in account history.':persistent?'Saved locally on this computer.':'Saved in this temporary account.'):
   revoke?'This moves the item to Revoked and keeps its history. You cannot undo this in the demo.':persistent?'Approval saves these fields and their history on this computer.':'Approval saves these fields in this temporary account.';
  el('submit').hidden=view&&x.status==='Revoked';
  el('submit').className=view||revoke?'danger':'primary';
