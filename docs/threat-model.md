@@ -2,7 +2,7 @@
 
 ## Main application
 
-Untrusted requests, replay, unauthorized enrollment and sensitive data leakage are primary risks. Demo controls: loopback binding, HTTP timeouts, explicit local consent, token expiry and in-memory replay protection. Missing production controls include authenticated operator sessions, durable replay state, key binding, TLS, rate limiting and audit retention. Do not expose the demo externally.
+The root prototype has no verified device authorization or monitoring service. Its isolated demonstrations provide no evidence of durable device consent, remote access revocation or protection for a deployed service. Keep testing local with fictional data. See the [scope decisions](ROADMAP.md#decisions-still-open).
 
 ## Standalone inventory
 
@@ -13,3 +13,15 @@ Saved mode prints two random account keys on initial setup or explicit reset. Th
 The dashboard separates account records and rejects stale approvals. This separation does not protect against someone with filesystem access. Saved SQLite files are unencrypted. Keep the directory and backup copies private. Revocation retains the record and its history. It does not erase the label or control a physical device.
 
 Restarting invalidates temporary links, all sessions and pending previews. Saved account keys survive restarts. Stopping all running instances before a reset prevents an older instance from continuing to accept the previous keys. Temporary mode removes its databases on normal shutdown. Saved mode retains them. See the [inventory guide](inventory/README.md) for recovery steps.
+
+## Data leaving the inventory
+
+The single-record preview uses the last loaded local record. Its selections apply only to that preview. CSV and JSON downloads include all active registrations in the account with their full metadata, independent of filters. Tags, locations and notes may appear in these files. Closing a tab or revoking a record cannot recall downloaded copies.
+
+Review imported files as untrusted data. A file can contain incorrect or misleading descriptions even when its format is valid. Confirm the destination account and each proposed record. Import approval changes inventory data only.
+
+Backups contain both account databases, history and sign-in verifiers. A checksum can detect accidental damage but cannot prove who supplied a backup. Restoring an old copy can restore old sign-in verifiers. Keep trusted copies private and verify them in a new directory.
+
+## Limits of the evidence
+
+A typed software version or OT classification is a user assertion. It provides no independent evidence of device identity, security status, owner permission or current network conditions.
