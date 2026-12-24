@@ -17,15 +17,18 @@ from snapshot import copy_inventory
 EQUIPMENT = {
     "Class": "HMI", "Criticality": "High", "Maker": "Demo Works",
     "Model": "Panel 3", "Firmware": "1.2", "Facility": "Training hall",
-    "Zone": "Bench A", "Serviced": "2026-09-03", "NextReview": "2027-03-03",
+    "Zone": "Bench A", "Serviced": "2001-09-03", "NextReview": "2002-03-03",
     "Notes": "Check display",
 }
 
 
-def check_equipment(page, cedar):
+def check_equipment(page, cedar, edited=False):
     values = page.locator("#otPreview dd")
     if cedar:
-        expect(values).to_have_text(list(EQUIPMENT.values()))
+        expected = dict(EQUIPMENT)
+        if edited:
+            expected["Zone"] = "Bench B"
+        expect(values).to_have_text(list(expected.values()))
     else:
         expect(values).to_have_count(0)
 
@@ -85,6 +88,39 @@ def sign_in(page, url, name, key):
     expect(page.locator("#account")).to_have_text(name + " account")
 
 
+def check_views_and_edit(page):
+    page.locator("#views summary").click()
+    page.locator("#scope").select_option("ot")
+    for field in ("Class", "Facility", "Zone", "Criticality"):
+        page.locator("#by" + field).select_option(EQUIPMENT[field])
+    expect(page.locator("#rows tr")).to_have_count(1)
+    expect(page.locator("#rows")).to_contain_text("Bench A")
+    expect(page.locator("#rows")).to_contain_text("High criticality")
+    page.locator("#due").select_option("late")
+    expect(page.locator("#rows")).to_contain_text("Overdue")
+    page.locator("#due").select_option("soon")
+    expect(page.locator("#rows tr")).to_have_count(0)
+    page.locator("#due").select_option("")
+    page.locator("#scope").select_option("plain")
+    expect(page.locator("#rows tr")).to_have_count(0)
+    page.locator("#clearViews").click()
+    page.locator('[data-filter="Registered"]').click()
+    for cancel in (True, False):
+        page.locator("#rows button").click()
+        page.locator("#edit").click()
+        expect(page.locator("#number")).not_to_be_editable()
+        expect(page.locator("#otZone")).to_have_value("Bench A")
+        page.locator("#otZone").fill("Bench B")
+        page.locator("#submit").click()
+        expect(page.locator("#changes")).to_contain_text("Bench A → Bench B")
+        page.locator("#cancel" if cancel else "#submit").click()
+        expect(page.locator("#notice")).to_contain_text(
+            "Nothing was saved" if cancel else "Changes approved and saved"
+        )
+    page.locator('[data-filter="Registered"]').click()
+    page.locator("#views summary").click()
+
+
 def check(browser, links, mode, keys=None):
     pages = {}
     errors = []
@@ -124,6 +160,7 @@ def check(browser, links, mode, keys=None):
     birch.reload()
     expect(birch.locator("#eventCount")).to_have_text("0 events")
     register(birch, "Birch radio")
+    check_views_and_edit(cedar)
 
     cedar.locator("#rows button").click()
     cedar.locator("#submit").click()
@@ -138,7 +175,7 @@ def check(browser, links, mode, keys=None):
 
 
 def check_history(pages):
-    for name, status, count in [("Cedar", "Revoked", 2), ("Birch", "Registered", 1)]:
+    for name, status, count in [("Cedar", "Revoked", 3), ("Birch", "Registered", 1)]:
         page = pages[name]
         page.reload()
         expect(page.locator("#account")).to_have_text(name + " account")
@@ -148,11 +185,14 @@ def check_history(pages):
         expect(page.locator("#rows code")).to_have_text("demo-07")
         expect(page.locator("#rows .status")).to_have_text(status)
         page.locator("#rows button").click()
-        check_equipment(page, name == "Cedar")
+        check_equipment(page, name == "Cedar", edited=True)
+        if name == "Cedar":
+            expect(page.locator("#edit")).to_be_hidden()
+            expect(page.locator("#rows")).not_to_contain_text("Overdue")
         page.locator("#cancel").click()
         page.locator("#activity summary").click()
         expect(page.locator("#events > div")).to_have_count(count)
-        actions = ["Revoked", "Registered"] if count == 2 else ["Registered"]
+        actions = ["Revoked", "Edited", "Registered"] if count == 3 else ["Registered"]
         expect(page.locator("#events strong")).to_have_text(actions)
         expect(page.locator("#events code")).to_have_text(["demo-07"] * count)
         expect(page.locator("#events span")).to_have_text([name + " radio"] * count)
