@@ -1,4 +1,4 @@
-# Castline Inventory · v0.2.0-rc.3
+# Castline Inventory · v0.2.0-rc.4
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -11,7 +11,7 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 | No flag | Temporary databases are removed | Empty accounts and new links |
 | `-data-dir` | Records and history stay in the chosen folder | Use the same account keys at the new dashboard address |
 
-**Verification status for v0.2.0-rc.3** — All 40 Go tests passed on Fedora. Chromium and archive checks remain pending. For the current source, follow the checkout instructions below.
+**Verification status for v0.2.0-rc.4** — Five offline recovery tests passed. The last confirmed Fedora run covered all 40 Go tests on rc.3. The full rc.4 run remains pending. For the current source, follow the checkout instructions below.
 
 ## Run on Fedora
 
@@ -49,7 +49,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.2.0-rc.3 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.2.0-rc.4 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
@@ -64,7 +64,29 @@ Check for **Saved locally** above the Inventory heading. Use the two-account tes
 
 Use a new directory or an empty private directory outside the repository. The dashboard creates it with mode 0700 and creates cedar.sqlite and birch.sqlite with mode 0600. The files contain unencrypted fictional inventory records and history. The private file `login.v1` holds two key hashes. Keep it with the databases. A person with filesystem access can read the SQLite files directly or replace the sign-in configuration. Use a trusted local machine.
 
-Use one dashboard at a time per directory. To back up saved mode, stop the dashboard and copy the entire private folder to a separate protected location. To test a restore, copy the backup to a new private directory and start with that path. Check both histories before relying on the copy. Keep both account files and `login.v1` together. Restoring an older backup also restores the key hashes from that backup. If the folder is incomplete or the owner check fails, leave the original intact and restore a known good copy. Do not rename one account file to the other.
+### Back up and restore
+
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted rc.4 folder.
+
+For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
+
+```bash
+(
+  set -e
+  saved="$HOME/.local/share/castline-inventory"
+  drill=$(mktemp -d "$HOME/castline-drill.XXXXXXXX")
+  echo "Recovery folder $drill"
+  python3 snapshot.py backup "$saved" "$drill/backup"
+  python3 snapshot.py restore "$drill/backup" "$drill/restored"
+  go run ./cmd/dashboard -port 0 -data-dir "$drill/restored"
+)
+```
+
+For an extracted archive, replace `go run ./cmd/dashboard` with `./dashboard`. Open the printed URL. Sign in with each original key and compare the labels, statuses and account histories with your saved inventory. Stop the copy with Ctrl+C. Restart with your original folder to resume normal use. Changes in the restored folder stay there.
+
+The backup contains both SQLite databases, `login.v1` and a SHA-256 manifest. The helper checks private permissions, file contents, database integrity and account ownership. It rejects extra files, including SQLite sidecars. If verification fails, keep the original intact and investigate before retrying. Never delete journal files to force a copy.
+
+Keep a separate protected backup off the machine for disk failure. The drill leaves unencrypted copies in the printed folder. Checksums detect accidental damage. Use only trusted backups. Restoring also restores the key hashes from that date, so retain the corresponding keys privately.
 
 ### Replace lost saved keys
 
@@ -78,15 +100,15 @@ Save both replacement keys when printed. The command exits. Start the dashboard 
 
 ## Use a fixed local address
 
-From `docs/inventory` on Fedora, start saved mode on port 8788 with the command below. This is an example port. Omit `-port` or use `-port 0` to choose a free port automatically.
+From `docs/inventory` on Fedora, start saved mode on port 8790 with the command below. This is an example port. Omit `-port` or use `-port 0` to choose a free port automatically.
 
 ```sh
-go run ./cmd/dashboard -port 8788 -data-dir "$HOME/.local/share/castline-inventory"
+go run ./cmd/dashboard -port 8790 -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
 Only open the URL printed by this launch. If startup reports `address already in use`, a different process is listening there. Do not enter your key on that page. Retry with `-port 0`. The dashboard listens only on 127.0.0.1.
 
-From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8788/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
+From another terminal, check the HTTP server with `curl -fsS --max-time 3 http://127.0.0.1:8790/healthz`. Expect `ok`. This check does not open an account or verify SQLite.
 
 The header clock uses the session deadline supplied by the server. It changes color in the final two minutes. Refreshing does not renew the session. If a dashboard request times out after eight seconds or loses its connection, the page retries the inventory read after 2, 4, 8 and then 15 seconds between attempts. Approvals, revocations, sign-in and sign-out are never retried automatically. If the outcome of a change is unclear, check the refreshed record and account history before trying again.
 
@@ -100,7 +122,7 @@ If a request fails, refresh to check the current state before repeating it. In s
 
 ## Test and package from source
 
-From docs/inventory, run `bash release.sh check` to verify modules, run vet and execute all 40 Go tests with the race detector. The root module skips this nested module.
+From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 40 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -112,13 +134,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse and a simulated lost approval response. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.2.0-rc.3-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.2.0-rc.3-linux-amd64.tar.gz
-cd castline-inventory-v0.2.0-rc.3-linux-amd64
+sha256sum -c castline-inventory-v0.2.0-rc.4-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.2.0-rc.4-linux-amd64.tar.gz
+cd castline-inventory-v0.2.0-rc.4-linux-amd64
 ./dashboard
 ```
 
