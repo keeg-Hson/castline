@@ -1,4 +1,4 @@
-# Castline Inventory · v0.3.0-rc.1
+# Castline Inventory · v0.4.0-rc.1
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -6,7 +6,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Verified candidate · v0.3.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at commit `6c8dc83` with Go 1.26.11. Module verification, vet, 44 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
+**Candidate status · v0.4.0-rc.1** — Five Python recovery tests, direct SQLite checks and dashboard simulations passed. The full Go, Chromium and packaging run is pending.
+
+**Previous verified candidate · v0.3.0-rc.1** — On 2026-12-23, `bash release.sh` passed on Fedora Linux amd64 at commit `6c8dc83` with Go 1.26.11. Module verification, vet, 44 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
 ## Choose a storage mode
 
@@ -53,11 +55,25 @@ Use temporary mode for a first look. If you already registered 07, accept the ne
 4. Choose **Preview** and check the details. Cancel to discard the draft, or approve and open **Registered → View**. Refresh and confirm that the same details appear.
 5. Register an item in Birch with the same ID and no OT details. Check that Birch shows none of Cedar's fields. Revoke the Cedar registration and open **Revoked → View** to confirm that its details and history remain available.
 
-All OT fields are optional. Blank means unspecified. You can explicitly select **Unknown** for criticality. This version supports manual entry at registration only. Existing records stay unclassified. Use fictional data only. The dashboard makes no equipment connections.
+All OT fields are optional. Blank means unspecified. You can explicitly select **Unknown** for criticality. Enter details during registration or add them later through a reviewed edit. Existing records stay unclassified unless you choose to classify them. Use fictional data only. The dashboard makes no equipment connections.
+
+## Edit a record and try the filters
+
+Start a fresh temporary demo with `go run ./cmd/dashboard -port 0`. Open Cedar and register **Training panel** with just its ID and name.
+
+1. Choose **Registered → View → Edit**. The ID stays fixed. Change the name to **Training panel B**. Expand **OT details** and choose **HMI**, **High**, facility **Training hall** and zone **Bench B**. Set **Next review** to yesterday.
+2. Choose **Preview changes**. Check the old and proposed values, then cancel. The original name and history should be unchanged.
+3. Repeat and choose **Approve changes**. Check **Account history** for one **Edited** event above **Registered**. History keeps event names, labels and times. The before-and-after equipment comparison is shown during review only.
+4. Expand **Views & filters**. Choose **OT only**, **HMI**, **Training hall**, **Bench B**, **High** and **Overdue**. Only the edited panel should match. **Clear filters** resets the view, search and status tab.
+5. Revoke the panel. Its details and history remain visible. **Edit** and the overdue reminder disappear.
+
+The standard view includes samples and all saved items. **Without OT** shows saved items with no equipment details. **OT only** includes any saved item with at least one equipment field. Clear all equipment fields and approve to return an item to **Without OT**. A stale edit requires a refresh and a new preview.
+
+The summary counts all items with OT details, including revoked ones. Critical and review counts cover active registrations only. Review reminders use the local calendar date when the dashboard renders. **Next 30 days** starts tomorrow. **Due today** is separate. Reminders appear in the dashboard only. Use **Refresh** if the date changes while the page is open.
 
 ### Try an upgrade on a copy
 
-Stop the previous dashboard, then follow the [recovery drill](#back-up-and-restore) with the new checkout. Keep the old backup untouched. Opening the restored copy adds an empty equipment table to each account in the existing SQLite files. Compare labels, states and history before adding anything. Repeat the OT exercise, stop the dashboard and reopen the same restored folder. Confirm the details persist. The existing three-file backup includes the new table.
+Stop the previous dashboard, then follow the [recovery drill](#back-up-and-restore) with the new checkout. Keep the old backup untouched. Opening a restored copy adds any missing equipment and edit history tables to the existing SQLite files. Compare labels, states and history before adding anything. Repeat the OT exercise, stop the dashboard and reopen the same restored folder. Confirm the details persist. The existing three-file backup includes the new table.
 
 ## Keep records across restarts
 
@@ -69,11 +85,11 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.3.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.4.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
-If the directory has no login.v1, the terminal shows a Cedar key and a Birch key once. A restored v0.2.0-rc.4 folder uses its existing keys. Save each separately in a password manager. Keep the keys out of chat, screenshots and logs. They begin with `ci1_`. Use only the generated Castline keys.
+If the directory has no login.v1, the terminal shows a Cedar key and a Birch key once. A restored folder with login.v1 uses its existing keys. Save each separately in a password manager. Keep the keys out of chat, screenshots and logs. They begin with `ci1_`. Use only the generated Castline keys.
 
 1. Open the current **Dashboard** URL printed by the terminal. The local port can change at restart.
 2. Paste one account key and select **Sign in**. The key selects Cedar or Birch. Use a separate browser window for the other account.
@@ -86,7 +102,7 @@ Use a new directory or an empty private directory outside the repository. The da
 
 ### Back up and restore
 
-Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.3.0-rc.1 folder.
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.4.0-rc.1 folder.
 
 For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
 
@@ -142,7 +158,7 @@ If a request fails, refresh to check the current state before repeating it. In s
 
 ## Test and package from source
 
-From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 44 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
+From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 47 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -154,13 +170,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium compares all ten Cedar equipment fields after approval, revocation, restart and restore and checks that Birch has no inherited details. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises filters, cancellation and approved zone changes, compares all ten Cedar equipment fields after revocation, restart and restore and checks that Birch has no inherited details. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.3.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.3.0-rc.1-linux-amd64.tar.gz
-cd castline-inventory-v0.3.0-rc.1-linux-amd64
+sha256sum -c castline-inventory-v0.4.0-rc.1-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.4.0-rc.1-linux-amd64.tar.gz
+cd castline-inventory-v0.4.0-rc.1-linux-amd64
 ./dashboard
 ```
 
