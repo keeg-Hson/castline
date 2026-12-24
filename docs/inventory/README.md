@@ -1,4 +1,4 @@
-# Castline Inventory · v0.6.0-rc.1
+# Castline Inventory · v0.7.0-rc.1
 
 A standalone local demonstration for fictional equipment. Review a label, approve it, revoke the registration and inspect the account history. The only server address is 127.0.0.1. This module does not use the main Castline application.
 
@@ -6,7 +6,9 @@ A standalone local demonstration for fictional equipment. Review a label, approv
 
 **Optional OT details** — The local dashboard and SQLite inventory run entirely in software. You can register a fictional item with just its ID and name. Expand **OT details** to add manually entered operational technology metadata. The dashboard never connects to industrial equipment.
 
-**Verified candidate · v0.6.0-rc.1** — On 2026-12-24, `bash release.sh` passed on Fedora Linux amd64 at `f49f9c3` with Go 1.26.11. Module verification, vet, 51 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
+**Candidate · v0.7.0-rc.1** — Reports & files adds an account maintenance summary, CSV and JSON downloads and reviewed imports. Five recovery tests, a direct SQLite conflict check and client simulations passed. The full Go, Chromium and packaging checks are pending.
+
+**Previous verified candidate · v0.6.0-rc.1** — On 2026-12-24, `bash release.sh` passed on Fedora Linux amd64 at `f49f9c3` with Go 1.26.11. Module verification, vet, 51 race-enabled Go tests, five recovery tests, Chromium checks and the archive checksum all passed.
 
 **Previous verified candidate · v0.5.0-rc.1** — The Fedora Linux amd64 run at `a31b084` passed module verification, vet, 51 Go tests, five recovery tests, Chromium and the archive checksum.
 
@@ -48,6 +50,41 @@ In temporary mode the terminal prints two private links valid for 15 minutes. Op
 5. Check that Cedar shows one revoked item and two history events. Birch should show one registered item and one event.
 
 The ID stays reserved after revocation. Each account has one active preview. Starting another replaces it.
+
+## Reports and files
+
+Expand **Reports & files** on the main inventory page. The summary and downloads cover every active registration in the signed-in account, regardless of search, status or OT filters. Reviews are sorted by date, with separate counts for overdue, today and the next 30 days. Select **Refresh** to recalculate after midnight.
+
+**Download CSV** and **Download JSON** include complete asset and OT details, including asset tags, facility, zone and notes. The separate single-record preview does not control these downloads. Keep downloaded files private. Anyone with the file can read it after logout or revocation. Samples, revoked items, account keys, sessions and history are excluded. For recovery with history and sign-in data, use the [backup procedure](#back-up-and-restore).
+
+### Test an import with fictional items
+
+Start a fresh temporary demo. Save this example outside the checkout as `training.json`.
+
+```json
+[
+  {
+    "ID": "demo-08",
+    "Label": "Training panel",
+    "Asset": {"Kind": "Hardware", "Device": "Peripheral"},
+    "OT": {"Class": "HMI", "NextReview": "2003-01-01"}
+  },
+  {
+    "ID": "demo-09",
+    "Label": "Studio planner",
+    "Asset": {"Kind": "Software", "Version": "2.1"}
+  }
+]
+```
+
+1. In Cedar, choose the file and select **Review file**. Check the two proposed records and cancel. Confirm the account history is unchanged.
+2. Select the file again, review the fields and choose **Approve import**. Expect two registrations, two history events and one overdue review.
+3. Download both formats. Try importing the CSV into Cedar. Both IDs are reserved and the whole file should be rejected. Revocation keeps the ID reserved.
+4. In an empty Birch account, review the exported CSV and approve only if you want a separate copy there. Verify that the two records retain their details. Account history starts fresh in Birch.
+
+The dashboard reads UTF-8 files up to 512 KiB and accepts 1–100 new items. Review sends the file to the local loopback dashboard for validation. The server holds the preview in memory. Only approval writes records. A duplicate within the file, a reserved ID, invalid metadata or a conflict during approval prevents the entire batch from being saved. A new preview replaces the previous one. After an interrupted approval, check the refreshed inventory and history before trying again.
+
+Use `demo-00` through `demo-99` and nonblank names. JSON uses an array of objects with `ID`, `Label` and optional `Asset` and `OT` objects. Omit `Asset` for General. Use the exported CSV header exactly, including the column order. Empty columns represent unspecified values. The CSV writer prefixes spreadsheet formula markers and leading apostrophes with an apostrophe, which the importer reverses. Prefer JSON for exact text preservation when using spreadsheet software.
 
 ## Preview a report locally
 
@@ -117,7 +154,7 @@ export CGO_ENABLED=1 GOWORK=off
 go run ./cmd/dashboard -data-dir "$HOME/.local/share/castline-inventory"
 ```
 
-From an extracted v0.6.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
+From an extracted v0.7.0-rc.1 archive use `./dashboard -data-dir "$HOME/.local/share/castline-inventory"`. The v0.1.0 binary does not support this flag.
 
 ### Sign in to saved mode
 
@@ -134,7 +171,7 @@ Use a new directory or an empty private directory outside the repository. The da
 
 ### Back up and restore
 
-Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.6.0-rc.1 folder.
+Use one dashboard per directory. Stop it with Ctrl+C and wait for the shell prompt before copying. The helper assumes a stopped dashboard and does not lock a running one. Use Python 3 with SQLite from `docs/inventory` or the extracted v0.7.0-rc.1 folder.
 
 For a local recovery drill, run the following block. Each destination must be new. The final command starts a separate copy only if both steps succeed.
 
@@ -190,7 +227,7 @@ If a request fails, refresh to check the current state before repeating it. In s
 
 ## Test and package from source
 
-From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 51 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
+From `docs/inventory`, run `bash release.sh check` to verify modules, run vet, execute 56 Go tests with the race detector and run five offline Python 3 recovery tests. Run just the latter with `python3 -B -m unittest -v test_snapshot`. The root module skips this nested module.
 
 The full Linux check also needs Python 3, Playwright, Chromium, tar and GNU coreutils. Use a virtual environment outside the checkout:
 
@@ -202,13 +239,13 @@ python3 -m playwright install chromium
 bash release.sh
 ```
 
-On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises report selection and clearing, checks for unexpected requests during preview, and covers type filters, cancellation and approved zone changes. It checks that Cedar hardware retains its OT fields through revocation, restart and restore while Birch software with the same ID stays separate. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
+On a supported runner with Chromium dependencies installed, the script builds just the dashboard and runs the browser checks against that binary in temporary and saved modes, including an actual process restart, port reuse, a simulated lost approval response and sign-in to a restored copy of both fictional accounts. Chromium exercises report selection and clearing, checks for unexpected requests during preview, and covers type filters, cancellation and approved zone changes. It checks that Cedar hardware retains its OT fields through revocation, restart and restore while Birch software with the same ID stays separate. The browser also checks export isolation, a reserved ID, cancellation, the maintenance list and a JSON-to-CSV round trip in a disposable restored copy. Successful runs write a versioned archive and a SHA-256 checksum in dist/. For Linux amd64:
 
 ```sh
 cd dist
-sha256sum -c castline-inventory-v0.6.0-rc.1-linux-amd64.tar.gz.sha256
-tar -xzf castline-inventory-v0.6.0-rc.1-linux-amd64.tar.gz
-cd castline-inventory-v0.6.0-rc.1-linux-amd64
+sha256sum -c castline-inventory-v0.7.0-rc.1-linux-amd64.tar.gz.sha256
+tar -xzf castline-inventory-v0.7.0-rc.1-linux-amd64.tar.gz
+cd castline-inventory-v0.7.0-rc.1-linux-amd64
 ./dashboard
 ```
 
