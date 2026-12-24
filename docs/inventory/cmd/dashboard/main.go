@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.4.0-rc.1"
+const version = "v0.5.0-rc.1"
 
 //go:embed logo.webp.b64
 var logo string
@@ -42,6 +42,7 @@ type workspace struct {
 }
 
 type input struct {
+	Asset    *inventory.Asset
 	Revision int64
 	OT       inventory.OT
 	Action   string
@@ -51,15 +52,17 @@ type input struct {
 }
 
 type result struct {
-	OT      map[string]inventory.OT
-	DraftOT inventory.OT
-	Expiry  int64
-	Name    string
-	Saved   bool
-	Records []inventory.Record
-	History []inventory.Event
-	Preview *inventory.Record
-	Ticket  string
+	Assets     map[string]inventory.Asset
+	DraftAsset inventory.Asset
+	OT         map[string]inventory.OT
+	DraftOT    inventory.OT
+	Expiry     int64
+	Name       string
+	Saved      bool
+	Records    []inventory.Record
+	History    []inventory.Event
+	Preview    *inventory.Record
+	Ticket     string
 }
 
 var errStale = errors.New("the preview is out of date")
@@ -101,14 +104,18 @@ func (p *workspace) handle(in input) (result, error) {
 		var draft inventory.Registration
 		var err error
 		if in.Action == "review-edit" {
-			draft, err = s.ReviewEdit(record, in.OT, in.Revision)
+			draft, err = s.ReviewAssetEdit(record, in.OT, in.Asset, in.Revision)
 		} else {
-			draft, err = s.ReviewOT(record, in.OT)
+			var asset inventory.Asset
+			if in.Asset != nil {
+				asset = *in.Asset
+			}
+			draft, err = s.ReviewAsset(record, in.OT, asset)
 		}
 		if err != nil {
 			return out, err
 		}
-		r, ot, err := s.PreviewOT(draft)
+		r, ot, asset, err := s.PreviewAsset(draft)
 		if err != nil {
 			return out, err
 		}
@@ -118,7 +125,7 @@ func (p *workspace) handle(in input) (result, error) {
 		}
 		p.revoke = ""
 		p.draft, p.ticket = draft, hex.EncodeToString(key[:])
-		out.Preview, out.Ticket, out.DraftOT = &r, p.ticket, ot
+		out.Preview, out.Ticket, out.DraftOT, out.DraftAsset = &r, p.ticket, ot, asset
 	case "approve", "cancel", "revoke":
 		if in.Ticket == "" || in.Ticket != p.ticket {
 			return out, errStale
@@ -150,6 +157,10 @@ func (p *workspace) handle(in input) (result, error) {
 		return out, err
 	}
 	out.Records = records
+	out.Assets, err = s.Assets()
+	if err != nil {
+		return out, err
+	}
 	out.OT, err = s.Equipment()
 	if err != nil {
 		return out, err
@@ -268,6 +279,8 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			http.Error(w, inventory.ErrStaleEdit.Error(), 409)
 		case errors.Is(err, inventory.ErrUnchanged):
 			http.Error(w, inventory.ErrUnchanged.Error(), 400)
+		case errors.Is(err, inventory.ErrAsset):
+			http.Error(w, inventory.ErrAsset.Error(), 400)
 		case errors.Is(err, inventory.ErrOT):
 			http.Error(w, inventory.ErrOT.Error(), 400)
 		case errors.Is(err, inventory.ErrInvalidRecord):
