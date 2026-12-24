@@ -26,7 +26,7 @@ import (
 //go:embed index.html
 var page string
 
-const version = "v0.6.0-rc.1"
+const version = "v0.7.0-rc.1"
 
 //go:embed logo.webp.b64
 var logo string
@@ -37,11 +37,14 @@ type workspace struct {
 	saved   bool
 	session *inventory.Session
 	draft   inventory.Registration
+	batch   []inventory.Registration
 	ticket  string
 	revoke  string
 }
 
 type input struct {
+	Format   string
+	Data     string
 	Asset    *inventory.Asset
 	Revision int64
 	OT       inventory.OT
@@ -52,6 +55,8 @@ type input struct {
 }
 
 type result struct {
+	Rows       []fileRow `json:",omitempty"`
+	File       string    `json:",omitempty"`
 	Assets     map[string]inventory.Asset
 	DraftAsset inventory.Asset
 	OT         map[string]inventory.OT
@@ -73,7 +78,23 @@ func (p *workspace) handle(in input) (result, error) {
 	out := result{Name: p.name, Saved: p.saved, Expiry: p.session.ExpiresAt().UnixMilli()}
 	s := p.session
 	switch in.Action {
-	case "list":
+	case "list", "export":
+	case "review-import":
+		p.batch, p.ticket, p.revoke, p.draft = nil, "", "", inventory.Registration{}
+		rows, err := decodeFile(in.Format, in.Data)
+		if err != nil {
+			return out, err
+		}
+		drafts, err := reviewFile(s, rows)
+		if err != nil {
+			return out, err
+		}
+		key, err := inventory.NewDemoKey()
+		if err != nil {
+			return out, err
+		}
+		p.batch, p.ticket = drafts, hex.EncodeToString(key[:])
+		out.Rows, out.Ticket = rows, p.ticket
 	case "review-revoke":
 		label, err := s.Label(in.ID)
 		if err != nil {
@@ -92,6 +113,7 @@ func (p *workspace) handle(in input) (result, error) {
 		if err != nil {
 			return out, err
 		}
+		p.batch = nil
 		p.draft = inventory.Registration{}
 		p.revoke, p.ticket = in.ID, hex.EncodeToString(key[:])
 		out.Preview = &inventory.Record{ID: in.ID, Label: label}
@@ -123,26 +145,33 @@ func (p *workspace) handle(in input) (result, error) {
 		if err != nil {
 			return out, err
 		}
+		p.batch = nil
 		p.revoke = ""
 		p.draft, p.ticket = draft, hex.EncodeToString(key[:])
 		out.Preview, out.Ticket, out.DraftOT, out.DraftAsset = &r, p.ticket, ot, asset
-	case "approve", "cancel", "revoke":
+	case "approve", "cancel", "revoke", "approve-import":
 		if in.Ticket == "" || in.Ticket != p.ticket {
+			return out, errStale
+		}
+		if in.Action != "cancel" && (in.Action == "approve-import") != (p.batch != nil) {
 			return out, errStale
 		}
 		if in.Action != "cancel" && (in.Action == "revoke") != (p.revoke != "") {
 			return out, errStale
 		}
-		draft, id := p.draft, p.revoke
+		draft, id, batch := p.draft, p.revoke, p.batch
+		p.batch = nil
 		p.draft, p.ticket, p.revoke = inventory.Registration{}, "", ""
 		var err error
 		switch in.Action {
+		case "approve-import":
+			err = s.ApproveBatch(batch)
 		case "approve":
 			err = s.Approve(draft)
 		case "revoke":
 			err = s.Revoke(id)
 		case "cancel":
-			if id == "" {
+			if id == "" && batch == nil {
 				err = s.Cancel(draft)
 			}
 		}
@@ -166,6 +195,21 @@ func (p *workspace) handle(in input) (result, error) {
 		return out, err
 	}
 	out.History, err = s.History()
+	if err == nil && in.Action == "export" {
+		revoked := make(map[string]bool)
+		for _, e := range out.History {
+			if e.Action == "Revoked" {
+				revoked[e.ID] = true
+			}
+		}
+		rows := make([]fileRow, 0, len(records))
+		for _, r := range records {
+			if !revoked[r.ID] {
+				rows = append(rows, fileRow{ID: r.ID, Label: r.Label, Asset: out.Assets[r.ID], OT: out.OT[r.ID]})
+			}
+		}
+		out.File, err = encodeFile(in.Format, rows)
+	}
 	return out, err
 }
 
@@ -223,7 +267,8 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 				return
 			}
 		}
-		if r.URL.Path != "/inventory" {
+		importing := r.URL.Path == "/inventory/import"
+		if r.URL.Path != "/inventory" && !importing {
 			http.NotFound(w, r)
 			return
 		}
@@ -242,10 +287,14 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			return
 		}
 		var in input
-		body, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 2048))
+		limit := int64(2048)
+		if importing {
+			limit = 2 << 20
+		}
+		body, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 		var tooLarge *http.MaxBytesError
 		if errors.As(readErr, &tooLarge) {
-			http.Error(w, "Request too large. Shorten the item label.", http.StatusRequestEntityTooLarge)
+			http.Error(w, "Request too large. Reduce the file or record size.", http.StatusRequestEntityTooLarge)
 			return
 		}
 		if readErr != nil {
@@ -258,6 +307,11 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			http.Error(w, "Invalid request.", 400)
 			return
 		}
+		if importing && in.Action != "review-import" {
+			http.Error(w, "Expected an import preview.", 400)
+			return
+		}
+		var invalidFile *fileError
 		out, err := p.handle(in)
 		switch {
 		case errors.Is(err, inventory.ErrAccess):
@@ -267,6 +321,8 @@ func dashboardHandler(host string, accounts map[string]*workspace, image []byte,
 			} else {
 				http.Error(w, "Session expired. Restart the dashboard and use a fresh link.", 401)
 			}
+		case errors.As(err, &invalidFile):
+			http.Error(w, invalidFile.Error(), 400)
 		case errors.Is(err, sql.ErrNoRows):
 			http.Error(w, "Record not found in this account.", 404)
 		case errors.Is(err, inventory.ErrRevoked):
