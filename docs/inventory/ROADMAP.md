@@ -1,6 +1,6 @@
 # Castline Inventory roadmap
 
-The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.1.0-rc.1 on Fedora Linux amd64.
+The standalone inventory tracks equipment records locally. The last fully packaged and verified baseline is v0.2.0-rc.4 (`1fb6bfb`) on Fedora Linux amd64.
 
 ## v0.2.0 · Local storage and reliability
 
@@ -8,7 +8,7 @@ The standalone inventory tracks equipment records locally. The last fully packag
 - **Implemented in rc.2** — Saved accounts use persistent Castline keys with sign-in, sign-out and replacement of old sessions. Temporary mode still prints two links.
 - **Implemented in rc.3** — Optional fixed loopback port, HTTP health check, session countdown and automatic inventory reads after a lost connection.
 - **Implemented in rc.4** — Offline backup and restore to new private directories. Five SQLite recovery tests passed. The browser check now reopens a restored copy and checks both histories with the original keys.
-- **Pending release verification** — The 40 Go and five recovery tests passed on Fedora. Rerun `bash release.sh` to confirm browser recovery with active filters, restored sign-in and archive verification before adding OT metadata.
+- **Verified on 2026-12-23** — The full Fedora run passed all 40 Go tests, five offline recovery tests, Chromium checks and the archive checksum. This is the baseline for testing optional offline OT metadata with fictional records.
 - **Acceptance check** — Give Cedar and Birch different labels under the same ID. Revoke Cedar's record. Restart with the same directory. Check that each account retains its own label, state and history, and that previous sessions fail while saved account keys continue working.
 
 ## v0.3.0 · Operational technology inventory
