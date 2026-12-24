@@ -11,6 +11,7 @@ var ErrRevoked = errors.New("registration already revoked")
 // Event belongs to the owner of this demo database. At is UTC. Existing
 // records imported from older demos have no known registration time.
 type Event struct {
+	Seq    int64
 	ID     string
 	Label  string
 	Action string
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS activity (
     action TEXT NOT NULL CHECK(action IN ('Imported','Registered','Revoked','Renamed','Deleted')),
     at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE TABLE IF NOT EXISTS reviewed_edits (seq INTEGER PRIMARY KEY REFERENCES activity(seq));
 CREATE INDEX IF NOT EXISTS activity_by_id ON activity(id, seq);
 CREATE UNIQUE INDEX IF NOT EXISTS revoke_once ON activity(id) WHERE action='Revoked';
 INSERT INTO activity(id,label,action,at)
@@ -88,7 +90,9 @@ func (s *Session) Revoke(id string) error {
 func (s *Session) History() ([]Event, error) {
 	var events []Event
 	err := s.use(func(i *Inventory) error {
-		rows, err := i.db.Query("SELECT id,label,action,at FROM activity ORDER BY seq DESC")
+		rows, err := i.db.Query(`SELECT a.seq,a.id,a.label,
+			CASE WHEN e.seq IS NULL THEN a.action ELSE 'Edited' END,a.at
+			FROM activity a LEFT JOIN reviewed_edits e ON e.seq=a.seq ORDER BY a.seq DESC`)
 		if err != nil {
 			return err
 		}
@@ -96,7 +100,7 @@ func (s *Session) History() ([]Event, error) {
 		for rows.Next() {
 			var e Event
 			var timestamp *string
-			if err := rows.Scan(&e.ID, &e.Label, &e.Action, &timestamp); err != nil {
+			if err := rows.Scan(&e.Seq, &e.ID, &e.Label, &e.Action, &timestamp); err != nil {
 				return err
 			}
 			if timestamp != nil {
