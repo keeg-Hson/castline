@@ -12,6 +12,7 @@ go mod download
 go mod verify
 go vet -mod=readonly ./...
 go test -mod=readonly -race -count=1 -v ./...
+python3 -B -m unittest -v test_snapshot
 if [[ ${1:-} == check ]]; then
     exit 0
 fi
@@ -23,8 +24,8 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
 go build -mod=readonly -trimpath -buildvcs=false -o "$stage/$name/dashboard" ./cmd/dashboard
-cp README.md ROADMAP.md "$stage/$name/"
-timeout 120s python3 browser_check.py "$stage/$name/dashboard"
+cp README.md ROADMAP.md snapshot.py "$stage/$name/"
+timeout 120s python3 -B browser_check.py "$stage/$name/dashboard"
 tar -C "$stage" -czf "$stage/$name.tar.gz" "$name"
 (cd "$stage" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
 mkdir -p dist
