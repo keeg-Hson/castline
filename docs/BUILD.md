@@ -2,9 +2,9 @@
 
 The standalone dashboard uses a local server and fictional records. A demo account can approve an item, reload the page, revoke its registration and review the history. By default, stopping the server removes the temporary databases. Saved mode keeps the two account files and their history in a private folder.
 
-## Current work · v0.2.0-rc.3
+## Current work · v0.2.0-rc.4
 
-**Current verification** — All 40 race-enabled Go tests passed on Fedora for rc.3. Chromium and archive verification are pending.
+**Current verification** — All 40 race-enabled Go tests passed on Fedora for rc.3. Five offline recovery tests passed for rc.4. The full rc.4 Go, Chromium and archive checks are pending.
 
 Start the standalone dashboard from the repository root with saved mode enabled:
 
@@ -173,7 +173,7 @@ A confirmation applies to the reviewed record only. A new preview replaces the p
 
 **v0.1.0-rc.1 verified on Fedora Linux amd64.** The full local release run passed all 31 race-enabled Go tests, vet, Chromium lifecycle and account isolation checks, shutdown cleanup and archive checksum verification. The resulting standalone candidate is `inventory/dist/castline-inventory-v0.1.0-rc.1-linux-amd64.tar.gz` relative to this guide. The local build did not publish a GitHub release.
 
-The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.3`. From `docs/inventory`, run `bash release.sh check` for module verification, vet and the 40-test race-enabled suite. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup, invalid key rejection, sign-out, session countdown, dropped response recovery and saved-mode restart on the same port before creating the Linux archive and checksum.
+The [installation and release guide](inventory/README.md) now covers `v0.2.0-rc.4`. From `docs/inventory`, run `bash release.sh check` for module verification, vet, 40 race-enabled Go tests and five Python 3 SQLite recovery tests. The full `bash release.sh` also runs the compiled dashboard in separate desktop and mobile Chromium contexts. It checks registration, cancellation, same-ID isolation, revocation, history, temporary cleanup, invalid key rejection, sign-out, session countdown, dropped response recovery and saved-mode restart on the same port and restored account histories before creating the Linux archive and checksum.
 
 The [inventory workflow](../.github/workflows/inventory-example.yml) runs on relevant pushes to main or manual dispatch. Successful builds retain a candidate for seven days. The workflow does not tag or publish a release. A candidate is unverified until a successful run is recorded.
 
@@ -212,3 +212,5 @@ Keep each commit limited to one file. Review the diff and verify the GitHub auth
 | 2026-12-23 | `de51232` | Saved inventory sign-in, v0.2.0-rc.2 | Simulated client checks passed for temporary mode, rejected keys, sign-in and clearing tab data on logout. Browser test script compiled. Go and Chromium runs pending. |
 | 2026-12-23 | `243eb31` | Standalone inventory v0.2.0-rc.3 | Simulated timeout after approval in both modes. The client read the inventory without resending the approval. Countdown and warning checks passed in simulation. Native Go and Chromium results pending. |
 | 2026-12-23 | `1c11f29` | Fedora Linux amd64, Go 1.26.11 | Module verification, vet and 40 race-enabled tests passed. The separate launch on 8787 exited because the port was occupied. Use automatic port selection. |
+| 2026-12-23 | Fedora | Fixed port | Saved sign-in opened on 8790. Use `-port 0` if occupied. |
+| 2026-12-23 | Standalone inventory v0.2.0-rc.4 | Offline recovery | Five Python tests passed with fictional SQLite fixtures. Both CLI operations and all three manifest entries verified. Shell syntax and browser script compilation passed. Full release check pending. |
