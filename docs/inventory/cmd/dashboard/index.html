@@ -128,6 +128,19 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 #clock.urgent{color:#ffc4a7;border-color:#835238}
 @media(max-width:560px){header{height:auto;min-height:66px;flex-wrap:wrap;padding:10px 0;gap:8px}
  .account{flex-wrap:wrap;gap:6px}#clock{font-size:12px;padding:3px 5px}}
+#views{margin-bottom:16px}
+#views summary{padding:12px 18px;color:var(--gold);cursor:pointer;font-weight:600;font-size:14px}
+#stats{font-weight:400;margin-left:10px}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;padding:0 18px 16px}
+#choices label{min-width:0;color:var(--muted);font-size:13px}
+#choices select{display:block;width:100%;margin-top:5px;color:var(--paper);font-size:14px}
+#clearViews{align-self:end}
+.assetInfo{display:block;font-size:12px;line-height:1.6;font-weight:400;margin-top:3px}
+.priority{color:#ffb29b}
+.soon{color:var(--gold)}
+.actions{flex-wrap:wrap}
+#changes{white-space:pre-wrap;color:var(--gold);font-size:14px;margin-bottom:12px}
+#changes:empty{display:none}
 </style>
 </head>
 <body>
@@ -163,6 +176,18 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 </div>
 <label class="search"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="8" cy="8" r="6"/><path d="m13 13 6 6"/></svg><input id="query" type="search" placeholder="Search by name or ID" aria-label="Search by name or ID"></label>
 </div>
+<details id="views" class="sheet">
+<summary>Views &amp; filters <small id="stats"></small></summary>
+<div id="choices">
+<label>View<select id="scope"><option value="">All items</option><option value="ot">OT only</option><option value="plain">Without OT</option></select></label>
+<label>Asset class<select id="byClass"></select></label>
+<label>Facility<select id="byFacility"></select></label>
+<label>Zone<select id="byZone"></select></label>
+<label>Criticality<select id="byCriticality"></select></label>
+<label>Next review<select id="due"><option value="">Any date</option><option value="late">Overdue</option><option value="today">Due today</option><option value="soon">Next 30 days</option></select></label>
+<button id="clearViews">Clear filters</button>
+</div>
+</details>
 <section class="sheet" aria-label="Inventory records">
 <table><thead><tr><th>Item</th><th>Record ID</th><th>Status</th><th aria-label="Actions"></th></tr></thead><tbody id="rows"></tbody></table>
 <div id="empty" hidden><p id="emptyText"></p><button id="reset">Show all items</button></div>
@@ -202,9 +227,9 @@ body[data-login=saved]:not(.authenticated) header{justify-content:center}
 <label>Maintenance note<input id="otNotes" data-field="Notes" maxlength="48"></label>
 </details>
 </div>
-<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
+<div id="details"><dl><dt>Item</dt><dd id="item"></dd><dt>Record ID</dt><dd id="id"></dd></dl><p id="changes"></p><dl id="otPreview"></dl><p id="times"></p><p class="sub" id="explain"></p></div>
 <p id="warning" role="alert"></p>
-<div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="submit">Preview</button></div>
+<div class="actions"><button type="button" id="cancel">Cancel</button><button type="button" id="edit" hidden>Edit</button><button class="primary" id="submit">Preview</button></div>
 </form>
 </dialog>
 <script>
@@ -244,8 +269,8 @@ function tick(){
   if(savedLogin)signedOut('Session expired. Sign in again.');
   else{
    stopTimers();key='';sessionStorage.removeItem('inventoryKey');
-   ready=false;items=[];events=[];selected=null;ticket='';decision='';
-   el('dialog').close();el('form').reset();showEquipment();el('equipment').open=false;el('new').disabled=true;
+   ready=false;items=[];events=[];updateChoices();selected=null;ticket='';decision='';
+   el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;el('new').disabled=true;
    el('account').textContent='Expired';el('initial').textContent='–';
    showHistory();reset();notice('Session expired. Restart the temporary dashboard for new links.',true);
   }
@@ -270,8 +295,8 @@ addEventListener('online',()=>{if(retries&&key&&!busy)request('list')});
 function signedOut(message){
  stopTimers();
  key='';sessionStorage.removeItem('inventoryKey');sessionStorage.removeItem('inventoryExpiry');
- items=[];events=[];selected=null;decision='';ticket='';ready=false;
- el('dialog').close();el('form').reset();showEquipment();el('equipment').open=false;el('signin').reset();
+ items=[];events=[];selected=null;decision='';ticket='';ready=false;updateChoices();el('views').open=false;
+ el('dialog').close();el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;el('signin').reset();
  for(const id of ['item','id','times','explain','owner','notice','warning','account','initial'])el(id).textContent='';
  el('activity').open=false;showHistory();reset();
  document.body.classList.remove('authenticated');el('logout').hidden=true;
@@ -330,15 +355,59 @@ function showHistory(){
   line.appendChild(document.createElement('time')).textContent=stamp(e);
  }
 }
+const dimensions=['Class','Facility','Zone','Criticality'];
+function updateChoices(){
+ for(const field of dimensions){
+  const menu=el('by'+field),previous=menu.value;
+  const values=[...new Set(items.map(x=>x.OT?.[field]).filter(Boolean))].sort();
+  menu.replaceChildren();
+  for(const value of ['',...values]){
+   const option=document.createElement('option');
+   option.value=value;
+   option.textContent=value||'Any';
+   menu.appendChild(option);
+  }
+  menu.value=values.includes(previous)?previous:'';
+ }
+}
+function reviewWindow(now){
+ const day=offset=>{
+  const date=new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,12);
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+ };
+ const today=day(0),end=day(30);
+ return x=>{
+  const date=x.OT?.NextReview;
+  if(x.status!=='Registered'||!date)return '';
+  return date<today?'late':date===today?'today':date<=end?'soon':'';
+ };
+}
 function render(){
  const q=el('query').value.trim().toLowerCase();
- const matching=items.filter(x=>(filter==='All'||filter===x.status)&&
+ const scope=el('scope').value,due=el('due').value;
+ const when=reviewWindow(new Date());
+ const fields=dimensions.filter(field=>el('by'+field).value);
+ const active=fields.length+(scope?1:0)+(due?1:0);
+ const visible=items.filter(x=>
+  (!scope||(scope==='ot'?!!x.OT:x.saved&&!x.OT))&&
+  (!due||when(x)===due)&&
+  fields.every(field=>x.OT?.[field]===el('by'+field).value));
+ const counts=[visible.length,...['Registered','Revoked','Samples'].map(status=>visible.filter(x=>x.status===status).length)];
+ const matching=visible.filter(x=>(filter==='All'||filter===x.status)&&
   (x.Label.toLowerCase().includes(q)||x.ID.includes(q)));
+ const equipment=items.filter(x=>x.OT);
+ const critical=equipment.filter(x=>x.status==='Registered'&&x.OT.Criticality==='Critical').length;
+ const late=equipment.filter(x=>when(x)==='late').length;
+ const upcoming=equipment.filter(x=>['today','soon'].includes(when(x))).length;
+ const stats=[];
+ if(active)stats.push(active===1?'1 active filter':active+' active filters');
+ if(equipment.length)stats.push(equipment.length+' with OT',critical+' critical',late+' overdue',upcoming+' due today or within 30 days');
+ el('stats').textContent=ready?stats.join(' · '):'';
  const total=items.filter(x=>x.status==='Registered').length;
  const revoked=items.filter(x=>x.status==='Revoked').length;
  const samples=items.length-total-revoked;
  el('summary').textContent=ready?total+' registered · '+revoked+' revoked · '+samples+' samples':'Inventory unavailable';
- document.querySelectorAll('[data-filter] span').forEach((span,i)=>span.textContent=[items.length,total,revoked,samples][i]);
+ document.querySelectorAll('[data-filter] span').forEach((span,i)=>span.textContent=counts[i]);
  el('rows').replaceChildren();
  for(const x of matching){
   const row=el('rows').insertRow();
@@ -346,6 +415,23 @@ function render(){
   const item=row.insertCell();
   item.innerHTML='<div class="item"><i><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="'+icons[icon<0?6:icon]+'"/></svg></i><span></span></div>';
   item.querySelector('span').textContent=x.Label;
+  if(x.OT){
+   const info=document.createElement('small');
+   info.className='assetInfo';
+   const ot=x.OT;
+   const descriptions=[ot.Class||'OT',ot.Criticality&&ot.Criticality+' criticality'];
+   if(scope==='ot')descriptions.push(ot.Facility,ot.Zone,ot.Model);
+   info.textContent=descriptions.filter(Boolean).join(' · ');
+   if(['High','Critical'].includes(ot.Criticality))info.className+=' priority';
+   item.querySelector('span').appendChild(info);
+   const windowName=when(x);
+   if(windowName){
+    const reminder=document.createElement('small');
+    reminder.className='assetInfo '+(windowName==='late'?'priority':'soon');
+    reminder.textContent=({late:'Overdue',today:'Due today',soon:'Review soon'})[windowName]+' · '+ot.NextReview;
+    item.querySelector('span').appendChild(reminder);
+   }
+  }
   row.insertCell().appendChild(document.createElement('code')).textContent=x.ID;
   const status=row.insertCell().appendChild(document.createElement('span'));
   status.className=x.status==='Revoked'?'status revoked':x.saved?'status saved':'status';status.textContent=x.saved?x.status:'Sample';
@@ -354,11 +440,17 @@ function render(){
   button.onclick=()=>x.saved?details(x,'view'):request('review',x);
  }
  el('empty').hidden=matching.length>0;
- el('emptyText').textContent=!ready?'Check your account link.':q?'No matching items.':filter==='Registered'?'No registered items yet.':filter==='Revoked'?'No revoked items.':'No sample items left.';
+ el('emptyText').textContent=!ready?'Check your account link.':q||active?'No matching items.':filter==='Registered'?'No registered items yet.':filter==='Revoked'?'No revoked items.':'No sample items left.';
  el('reset').hidden=!ready;
  el('count').textContent=ready?matching.length+' of '+items.length+' items · Samples are saved only after approval.':'No records loaded';
 }
-function reset(){el('query').value='';setFilter('All')}
+function reset(){
+ el('query').value='';el('scope').value='';el('due').value='';
+ for(const field of dimensions)el('by'+field).value='';
+ setFilter('All');
+}
+el('choices').onchange=render;
+el('clearViews').onclick=reset;
 function show(){
  el('warning').textContent='';el('owner').textContent=el('account').textContent;
  if(!el('dialog').open)el('dialog').showModal();
@@ -388,6 +480,8 @@ function details(x,mode){
  const view=mode==='view', revoke=mode==='revoke';
  el('fields').hidden=true;el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=true);
  el('details').hidden=false;
+ el('edit').hidden=!view||x.status!=='Registered';
+ el('changes').textContent='';
  el('heading').textContent=view?x.status+' item':revoke?'Revoke registration?':'Review record';
  el('item').textContent=x.Label;el('id').textContent=x.ID;
  el('times').textContent=mode==='approve'?'':events.filter(e=>e.ID===x.ID).map(e=>e.Action+' · '+stamp(e)).join('\n');
@@ -411,16 +505,16 @@ async function request(Action,extra={}){
  lock(true);if(!retries)notice('');el('warning').textContent='';
  try{
   const res=await fetch('/inventory',{method:'POST',signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json','X-Demo-Key':key},
-   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Ticket:ticket})});
+   body:JSON.stringify({Action,ID:extra.ID,Label:extra.Label,OT:extra.OT,Revision:extra.Revision,Ticket:ticket})});
   if(key!==sentKey)return;
   if(!res.ok){
    if(savedLogin&&(res.status===401||res.status===403)){signedOut('Session ended. Sign in again.');return}
    if(res.status===401||res.status===403){
     stopTimers();key='';sessionStorage.removeItem('inventoryKey');
-    ready=false;items=[];events=[];selected=null;decision='';
+    ready=false;items=[];events=[];updateChoices();selected=null;decision='';
     showHistory();el('activity').open=false;el('account').textContent='Link required';el('initial').textContent='–';
     for(const id of ['item','id','times','explain','owner'])el(id).textContent='';
-    el('form').reset();showEquipment();el('equipment').open=false;el('query').value='';render();
+    el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;reset();
    }
    throw new Error(await res.text());
   }
@@ -444,14 +538,33 @@ async function request(Action,extra={}){
   showHistory();
   const revoked=new Set(events.filter(e=>e.Action==='Revoked').map(e=>e.ID));
   items=saved.map(x=>({...x,OT:data.OT?.[x.ID],saved:true,status:revoked.has(x.ID)?'Revoked':'Registered'})).concat(catalog.filter(c=>!saved.some(x=>x.ID===c.ID)).map(x=>({...x,saved:false,status:'Samples'})));
+  updateChoices();
   ticket=data.Ticket||'';
   // A stale search or status tab can hide the outcome of an interrupted write.
   if(recoveredChange)reset();else render();
+  if(Action==='review-edit'){
+   const proposed={...data.Preview,OT:data.DraftOT};
+   const old=items.find(x=>x.ID===proposed.ID);
+   const changes=[];
+   function compare(label,before,after){
+    if((before||'')!==(after||''))changes.push(label+' · '+(before||'Blank')+' → '+(after||'Cleared'));
+   }
+   compare('Name',old.Label,proposed.Label);
+   for(const field of el('equipment').querySelectorAll('[data-field]')){
+    const name=field.dataset.field;
+    compare(field.parentElement.firstChild.textContent,old.OT?.[name],proposed.OT[name]);
+   }
+   details(proposed,'approve');
+   el('heading').textContent='Review changes';
+   el('changes').textContent=changes.join('\n');
+   el('submit').textContent='Approve changes';
+   return;
+  }
   if(Action==='review'){details({...data.Preview,OT:data.DraftOT},'approve');return}
   if(Action==='review-revoke'){details({...data.Preview,OT:data.OT?.[data.Preview.ID]},'revoke');return}
   if(Action==='revoke'){reset();setFilter('Revoked');notice('Registration revoked. History retained.')}
   el('dialog').close();
-  if(Action==='approve'){reset();notice('Record approved and saved.')}
+  if(Action==='approve'){reset();notice(el('changes').textContent?'Changes approved and saved.':'Record approved and saved.')}
   if(Action==='cancel')notice('Review cancelled. Nothing was saved.');
  }catch(e){
   if(key!==sentKey&&sentKey&&key)return;
@@ -460,10 +573,10 @@ async function request(Action,extra={}){
   const message=offline?'Connection lost. Check that the dashboard is running, then refresh to verify the last change.':e.message;
   if(!offline&&savedLogin&&!ready){signedOut('Could not open this inventory. Sign in again.');return}
   if(offline){
-   ready=false;items=[];events=[];showHistory();el('summary').textContent='Disconnected';
+   ready=false;items=[];events=[];updateChoices();showHistory();el('summary').textContent='Disconnected';
    el('account').textContent='Offline';el('initial').textContent='–';
   }
-  if(Action==='review'&&ready&&el('dialog').open){el('warning').textContent=message;return}
+  if((Action==='review'||Action==='review-edit')&&ready&&el('dialog').open){el('warning').textContent=message;return}
   ticket='';el('dialog').close();notice(message||'Request failed. Refresh to check the latest records.',true);
   if(!ready){render();if(offline)el('emptyText').textContent='Waiting for the local dashboard.'}
   if(offline&&key){
@@ -472,14 +585,38 @@ async function request(Action,extra={}){
   }
  }finally{lock(false)}
 }
+el('edit').onclick=()=>{
+ const x=selected;
+ if(!x||x.status!=='Registered')return;
+ el('new').onclick();
+ selected=x;decision='editing';
+ el('number').value=x.ID.slice(-2);el('number').readOnly=true;
+ el('label').value=x.Label;
+ for(const field of el('equipment').querySelectorAll('[data-field]'))field.value=x.OT?.[field.dataset.field]||'';
+ el('equipment').open=!!x.OT;
+ el('heading').textContent='Edit record';
+ el('submit').textContent='Preview changes';
+};
 el('new').onclick=()=>{
+ el('number').readOnly=false;el('edit').hidden=true;
  decision='';selected=null;el('submit').className='primary';
- el('fields').hidden=false;el('details').hidden=true;el('form').reset();showEquipment();el('equipment').open=false;
+ el('fields').hidden=false;el('details').hidden=true;el('form').reset();el('changes').textContent='';showEquipment();el('equipment').open=false;
  el('fields').querySelectorAll('input,select').forEach(i=>i.disabled=false);
  el('number').value=Array.from({length:100},(_,n)=>String((n+7)%100).padStart(2,'0')).find(n=>!items.some(x=>x.ID==='demo-'+n))||'';
  el('heading').textContent='New record';el('submit').hidden=false;el('submit').textContent='Preview';el('cancel').textContent='Cancel';show();el('dialog').scrollTop=0;el('label').focus();
 };
-el('form').onsubmit=e=>{e.preventDefault();if(decision==='view'&&selected.status==='Registered')request('review-revoke',selected);else if(ticket)request(decision);else if(!el('fields').hidden)request('review',{ID:'demo-'+el('number').value,Label:el('label').value,OT:equipmentInput()})};
+el('form').onsubmit=e=>{
+ e.preventDefault();
+ if(decision==='view'&&selected.status==='Registered')request('review-revoke',selected);
+ else if(ticket)request(decision);
+ else if(!el('fields').hidden){
+  const edit=decision==='editing';
+  request(edit?'review-edit':'review',{
+   ID:edit?selected.ID:'demo-'+el('number').value,Label:el('label').value,OT:equipmentInput(),
+   Revision:edit?events.find(event=>event.ID===selected.ID)?.Seq:undefined
+  });
+ }
+};
 function cancel(){if(busy)return;if(ticket)request('cancel');else el('dialog').close()}
 el('cancel').onclick=cancel;el('dialog').oncancel=e=>{e.preventDefault();cancel()};
 el('query').oninput=render;el('reset').onclick=reset;el('refresh').onclick=()=>request('list');
