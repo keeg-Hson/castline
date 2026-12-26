@@ -10,22 +10,42 @@
   <a href="https://github.com/keeg-Hson/castline/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/keeg-Hson/castline?color=99704c" /></a>
 </p>
 
-**Castline is a penetration testing project for endpoints the tester selects and is authorized to assess.** Its purpose is to identify what information those endpoints expose, distinguish exposure from evidence of a vulnerability, and report findings to ARTEX. Software assessment is the core use case. Operational technology (OT) coverage is optional.
+## Mission
 
-**Current status** — The root application is a prototype. The end-to-end assessment and ARTEX reporting workflow is unimplemented. The only verified build is [Castline Inventory](docs/inventory/README.md), a separate demo for fictional records.
+**Castline’s mission is to make security assessment accessible, actionable and repeatable for people responsible for securing their own environments.**
 
-[Product scope](docs/ROADMAP.md#product-scope) · [Project status](#project-status) · [Inventory demo](#inventory-demo) · [Runbook](docs/runbook.md)
+Castline is the planned endpoint assessment layer for ARTEX. A tester should be able to select an endpoint or environment they’re authorized to test, define the scope and see what’s exposed. ARTEX should give them enough evidence to decide what to fix first and verify the result after they make a change.
+
+The [project scope](docs/ROADMAP.md#product-scope) puts software assessment first. Operational technology (OT) coverage is optional.
+
+### Original definition
+
+> Single-use enrollment links that turn a recipient's machine into a named,
+> revocable checkpoint, and feed the result into ARTEX.
+
+— [Original Castline README, commit `14d4548`](https://github.com/keeg-Hson/castline/blob/14d4548c1c0b6e1cd410c6503a04195e027c1444/README.md#L3-L4)
+
+The original brief describes how an endpoint joins an assessment. The mission defines what the person responsible for that endpoint should get back.
+
+## What an assessment should tell you
+
+| Question | What ARTEX should show |
+| --- | --- |
+| What was visible? | Observations and exposures within the agreed scope, including those with no confirmed weakness. |
+| What needs attention? | Findings backed by evidence, with severity and an explanation of why each matters. |
+| What can I fix? | Remediation guidance tied to the affected endpoint and the evidence for each finding. |
+| Did the fix work? | A comparison with the previous assessment showing what changed, what remains and what could not be rechecked. |
+| What’s still unknown? | Gaps in coverage, missing evidence and anything outside the assessment scope. |
+
+An exposed service may be intentional. A useful report explains when its visibility presents a risk. If a later assessment skips that service, the finding stays unverified.
 
 ## Project status
 
-| Component | Current state |
-| --- | --- |
-| Local inventory | Reviewed registrations and edits, revocation, account history, maintenance summaries, CSV and JSON exports, reviewed imports and offline recovery |
-| Optional OT details | Descriptive fields for fictional equipment. The dashboard never connects to industrial systems. |
-| Device enrollment and ARTEX | The [root prototype](docs/architecture.md) has no working end-to-end enrollment or ARTEX reporting flow. |
-| Authorized review | The [12 acceptance cases](docs/SECURITY-REVIEW.md) cover permission, evidence and follow-up. They remain unverified in software. |
+**Castline is a prototype.** The [implementation review](docs/architecture.md) documents the gap between the original brief and the current code. The full workflow from enrollment through assessment, ARTEX reporting and reassessment is unimplemented. The [12 security review cases](docs/SECURITY-REVIEW.md) remain unverified in software.
 
-**Revoking a record changes the inventory only.** The demo links open local accounts. They grant no device access. The dashboard does not monitor endpoints, scan networks or send data to ARTEX.
+[Castline Inventory](docs/inventory/README.md) is the only verified build. It’s a separate local demo for fictional records, including manually entered OT details. Its links open local accounts. Revoking a record changes stored data only. The demo does not assess endpoints, connect to industrial equipment or send findings to ARTEX.
+
+[Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Runbook](docs/runbook.md)
 
 ## Inventory demo
 
