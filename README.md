@@ -39,6 +39,16 @@ The original brief describes how an endpoint joins an assessment. The mission de
 
 An exposed service may be intentional. A useful report explains when its visibility presents a risk. If a later assessment skips that service, the finding stays unverified.
 
+## Review an existing assessment
+
+With Python 3.11 or newer, review a local [XCCDF 1.2 report](cmd/reassess/README.md) or compare two reports from the same system. From the repository root, substitute your existing XML file paths.
+
+```bash
+python3 cmd/reassess/reassess.py after.xml --baseline before.xml
+```
+
+The JSON summary distinguishes failed checks that now pass, regressions and gaps in coverage. This command reads files offline. It does not contact endpoints or send results to ARTEX.
+
 ## Project status
 
 **Castline is a prototype.** The [implementation review](docs/architecture.md) documents the gap between the original brief and the current code. The full workflow from enrollment through assessment, ARTEX reporting and reassessment is unimplemented. The [12 security review cases](docs/SECURITY-REVIEW.md) remain unverified in software.

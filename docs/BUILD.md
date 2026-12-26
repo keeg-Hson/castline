@@ -1,5 +1,9 @@
 # Castline build and verification
 
+## Offline reassessment command
+
+From the repository root with Python 3.11 or later, run `python3 -B -m unittest discover -s cmd/reassess -v`. No Go build or external dependencies are required. On 2026-12-26 all eight fixture tests passed with Python 3.12.16, including a command-line JSON check. A real lab export and ARTEX interoperability remain unverified. See the [input requirements](../cmd/reassess/README.md).
+
 ## Current verified build · Inventory v0.7.0-rc.1
 
 On 2026-12-24 the repository owner ran the full inventory release check on Fedora Linux amd64 at `f12e0a7` with Go 1.26.11. Module verification, vet, 56 race-enabled Go tests, five Python recovery tests, Chromium and the archive checksum passed. The resulting file was `docs/inventory/dist/castline-inventory-v0.7.0-rc.1-linux-amd64.tar.gz`.

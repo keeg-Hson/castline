@@ -2,6 +2,10 @@
 
 [Implementation review](docs/architecture.md) · [Roadmap](docs/ROADMAP.md) · [Data handling](docs/threat-model.md)
 
+## Offline report comparison
+
+The [Python reassessment command](cmd/reassess/README.md) reads existing local XCCDF files and writes JSON to standard output. It runs independently of both Go modules and has no network or database integration.
+
 ## Two independent Go modules
 
 | Module | Purpose | Evidence |
